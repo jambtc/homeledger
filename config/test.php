@@ -43,6 +43,11 @@ $config['components']['user']['identityCookie'] = [
     'httpOnly' => true,
 ];
 $config['components']['mailer']['useFileTransport'] = true;
+// Own cache directory: sign-up tests flush it to reset the rate limits (SIP-050).
+$config['components']['cache'] = [
+    'class' => \yii\caching\FileCache::class,
+    'cachePath' => sys_get_temp_dir() . '/homeledger-test-cache',
+];
 $testAssetPath = sys_get_temp_dir() . '/homeledger-functional-assets';
 \yii\helpers\FileHelper::createDirectory($testAssetPath);
 $config['components']['assetManager']['basePath'] = $testAssetPath;

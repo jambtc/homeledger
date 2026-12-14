@@ -72,6 +72,14 @@ $config = [
             // HTTPS canonical URL (behind a TLS proxy): redirects and absolute URLs always use it,
             // whatever scheme/Host reach nginx. HTTP base URLs (local, CI) keep auto-detection.
             'hostInfo' => $httpsHostInfo,
+            // nginx is bound to loopback and reached only through the reverse proxy on private
+            // networks: trust their X-Forwarded-For so userIP is the visitor (sign-up limits, SIP-050).
+            'trustedHosts' => [
+                '127.0.0.0/8' => ['X-Forwarded-For'],
+                '10.0.0.0/8' => ['X-Forwarded-For'],
+                '172.16.0.0/12' => ['X-Forwarded-For'],
+                '192.168.0.0/16' => ['X-Forwarded-For'],
+            ],
         ],
         'language' => function () {
             return Yii::$app->request->cookies->getValue(Yii::$app->params['languageCookieName'], 'it-IT');

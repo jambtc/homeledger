@@ -67,6 +67,12 @@ register_job \
     "php yii user-cleanup/purge-deletions" \
     "user-cleanup-purge-deletions"
 
+register_job \
+    "${CRON_ENABLE_USER_CLEANUP:-1}" \
+    "${CRON_USER_CLEANUP_SCHEDULE:-0 * * * *}" \
+    "php yii user-cleanup/purge-unactivated" \
+    "user-cleanup-purge-unactivated"
+
 crontab "$TMP_CRON"
 
 LOADED="$(grep -Ecv '^(#|$|[A-Za-z_][A-Za-z0-9_]*=)' "$TMP_CRON" || true)"
@@ -82,7 +88,7 @@ echo "[cron] Starting cron daemon (TZ=${CRON_TZ})"
 cron -f &
 CRON_PID=$!
 
-tail -n 0 -F "$LOGS/installments-generate.log" "$LOGS/email-import-poll.log" "$LOGS/user-cleanup-purge-deletions.log" 2>/dev/null &
+tail -n 0 -F "$LOGS/installments-generate.log" "$LOGS/email-import-poll.log" "$LOGS/user-cleanup-purge-deletions.log" "$LOGS/user-cleanup-purge-unactivated.log" 2>/dev/null &
 TAIL_PID=$!
 
 wait -n "$CRON_PID" "$TAIL_PID"

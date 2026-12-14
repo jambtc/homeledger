@@ -50,30 +50,71 @@ class UserCleanupController extends Controller
             $user->delete();
             $this->stdout("[user #{$userId}] User record deleted.\n");
 
-            // If household has no remaining members, purge all household data
             if ($householdId !== null) {
-                $remainingMembers = (int)Users::find()
-                    ->where(['household_id' => $householdId])
-                    ->count();
-
-                if ($remainingMembers === 0) {
-                    $this->stdout("[user #{$userId}] Household #{$householdId} is empty — purging all data.\n");
-
-                    ImportedTransactions::deleteAll(['household_id' => $householdId]);
-                    ImportedEmails::deleteAll(['household_id' => $householdId]);
-                    ImportRuns::deleteAll(['household_id' => $householdId]);
-                    Transactions::deleteAll(['household_id' => $householdId]);
-                    InstallmentPlans::deleteAll(['household_id' => $householdId]);
-                    BudgetCategories::deleteAll(['household_id' => $householdId]);
-                    Households::deleteAll(['id' => $householdId]);
-
-                    $this->stdout("[user #{$userId}] Household #{$householdId} purged.\n");
-                } else {
-                    $this->stdout("[user #{$userId}] Household #{$householdId} has {$remainingMembers} other member(s) — data kept.\n");
-                }
+                $this->purgeHouseholdIfEmpty($householdId, "[user #{$userId}]");
             }
         }
 
         return ExitCode::OK;
+    }
+
+    /**
+     * Delete self-registered accounts never activated within user.unactivatedTtl (48 hours),
+     * with their household when it has no other members (SIP-050).
+     * Called by cron once per hour.
+     */
+    public function actionPurgeUnactivated(): int
+    {
+        $cutoff = time() - (int)\Yii::$app->params['user.unactivatedTtl'];
+
+        $users = Users::find()
+            ->andWhere(['is_active' => Users::STATUS_ACCOUNT_INSERTED])
+            ->andWhere(['IS NOT', 'activationCode', null])
+            ->andWhere(['<=', 'created_at', $cutoff])
+            ->all();
+
+        if (empty($users)) {
+            $this->stdout("No unactivated accounts to delete.\n");
+            return ExitCode::OK;
+        }
+
+        foreach ($users as $user) {
+            $userId      = (int)$user->id;
+            $householdId = $user->household_id ? (int)$user->household_id : null;
+
+            UserImapSettings::deleteAll(['user_id' => $userId]);
+            $user->delete();
+            $this->stdout("[user #{$userId}] Unactivated account deleted.\n");
+
+            if ($householdId !== null) {
+                $this->purgeHouseholdIfEmpty($householdId, "[user #{$userId}]");
+            }
+        }
+
+        return ExitCode::OK;
+    }
+
+    private function purgeHouseholdIfEmpty(int $householdId, string $prefix): void
+    {
+        $remainingMembers = (int)Users::find()
+            ->where(['household_id' => $householdId])
+            ->count();
+
+        if ($remainingMembers > 0) {
+            $this->stdout("{$prefix} Household #{$householdId} has {$remainingMembers} other member(s) — data kept.\n");
+            return;
+        }
+
+        $this->stdout("{$prefix} Household #{$householdId} is empty — purging all data.\n");
+
+        ImportedTransactions::deleteAll(['household_id' => $householdId]);
+        ImportedEmails::deleteAll(['household_id' => $householdId]);
+        ImportRuns::deleteAll(['household_id' => $householdId]);
+        Transactions::deleteAll(['household_id' => $householdId]);
+        InstallmentPlans::deleteAll(['household_id' => $householdId]);
+        BudgetCategories::deleteAll(['household_id' => $householdId]);
+        Households::deleteAll(['id' => $householdId]);
+
+        $this->stdout("{$prefix} Household #{$householdId} purged.\n");
     }
 }

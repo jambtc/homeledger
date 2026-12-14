@@ -100,6 +100,14 @@ $this->title = Yii::t('app', 'Login');
                 'onclick' => 'javascript:saveOnDesktop();'
             ]) ?>
 
+            <?php if ($model->pendingActivation): ?>
+                <p class="small text-center mt-3 mb-0">
+                    <?= Html::a(Yii::t('app', 'Send the activation email again'), Url::to(['site/resend-activation']), [
+                        'class' => 'auth-link',
+                    ]) ?>
+                </p>
+            <?php endif; ?>
+
             <div class="auth-links-row">
                 <?= Html::a(Yii::t('app', 'I forgot my password'), Url::to(['site/forgot-password']), [
                     'class' => 'auth-link auth-link-danger',

@@ -104,6 +104,12 @@ $this->title = Yii::t('app', 'Create user account');
                 </div>
             </div>
 
+            <?php // Honeypot (SIP-050): off-screen and skipped by keyboard and screen readers; bots fill it. ?>
+            <div class="auth-honeypot" aria-hidden="true">
+                <?= Html::activeLabel($model, 'website', ['label' => 'Website']) ?>
+                <?= Html::activeTextInput($model, 'website', ['tabindex' => '-1', 'autocomplete' => 'off']) ?>
+            </div>
+
             <div class="auth-signup-nav">
                 <?= Html::submitButton(
                     '<i class="fa fa-user me-2"></i>' . Yii::t('app', 'Create account'),

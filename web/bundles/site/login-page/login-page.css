@@ -818,3 +818,13 @@ body {
   .hiw-bottom-cta p { color: #7a9aaa; }
   .hiw-btn-outline { border-color: rgba(255,255,255,.2); color: #c8ddd0; }
 }
+
+/* Sign-up honeypot (SIP-050): kept off-screen, not display:none, so simple bots still fill it. */
+.auth-honeypot {
+  position: absolute;
+  left: -10000px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

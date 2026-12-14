@@ -372,6 +372,31 @@ class Users extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
     /**
      * Removes password reset token
      */
+    /**
+     * Activation tokens share the reset token format and expire after nonce.timeout (SIP-050).
+     */
+    public static function isActivationTokenValid($token): bool
+    {
+        if (empty($token) || strrpos((string)$token, '_') === false) {
+            return false;
+        }
+
+        $timestamp = (int) substr((string)$token, strrpos((string)$token, '_') + 1);
+        return $timestamp + (int)Yii::$app->params['nonce.timeout'] >= time();
+    }
+
+    public static function findByActivationToken($token): ?self
+    {
+        if (!is_string($token) || !static::isActivationTokenValid($token)) {
+            return null;
+        }
+
+        return static::findOne([
+            'activationCode' => $token,
+            'is_active' => self::STATUS_ACCOUNT_INSERTED,
+        ]);
+    }
+
     public function removePasswordResetToken()
     {
         $this->activationCode = null;
