@@ -1,0 +1,60 @@
+.profile-hero {
+    background: linear-gradient(135deg, #0b2035 0%, #1a3a5c 100%);
+    border-radius: 18px;
+    padding: 2rem 1.5rem;
+    color: #fff;
+    text-align: center;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 12px 32px rgba(11, 32, 53, 0.18);
+}
+.profile-avatar {
+    width: 80px; height: 80px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #279746, #42bb63);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 6px 20px rgba(39, 151, 70, 0.35);
+}
+.profile-name { font-size: 1.4rem; font-weight: 700; margin-bottom: 0.15rem; }
+.profile-email { font-size: 0.85rem; color: rgba(255,255,255,0.65); }
+.profile-card {
+    background: #fff;
+    border-radius: 14px;
+    border: 1px solid rgba(11,32,53,0.06);
+    box-shadow: 0 4px 16px rgba(11,32,53,0.05);
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    transition: box-shadow 0.2s ease;
+}
+.profile-card:hover { box-shadow: 0 8px 24px rgba(11,32,53,0.09); }
+.profile-card-icon {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    margin-bottom: 0.65rem;
+}
+.profile-card-title { font-weight: 600; font-size: 0.95rem; color: #0b2035; margin-bottom: 0.25rem; }
+.profile-card-desc { font-size: 0.82rem; color: #6b7280; margin-bottom: 0.75rem; }
+.profile-card .btn { font-size: 0.82rem; }
+
+/* SIP-036: larger, touch-friendly cards on mobile */
+@media (max-width: 991.98px) {
+    .profile-card-title { font-size: 1.05rem; }
+    .profile-card-desc { font-size: 0.9rem; }
+    .profile-card .btn { font-size: 0.95rem; min-height: 40px; }
+    .profile-card { padding: 1.15rem 1rem; }
+}
+.pci-green  { background: rgba(47,162,77,0.12);  color: #15803d; }
+.pci-blue   { background: rgba(59,130,246,0.12); color: #2563eb; }
+.pci-amber  { background: rgba(217,119,6,0.12);  color: #b45309; }
+.pci-purple { background: rgba(139,92,246,0.12); color: #7c3aed; }
+.pci-rose   { background: rgba(244,63,94,0.12);  color: #e11d48; }
+.pci-teal   { background: rgba(20,184,166,0.12);  color: #0d9488; }

@@ -1,0 +1,6 @@
+# Codeception Integration Suite
+
+actor: UnitTester
+modules:
+    enabled:
+        - Asserts

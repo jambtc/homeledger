@@ -1,0 +1,114 @@
+Project HomeLedger {
+  database_type: 'MySQL'
+  note: 'Schema bilancio familiare normalizzato.'
+}
+
+Table roles {
+  id int [pk, increment]
+  description varchar(50) [not null]
+  level int [not null]
+}
+
+Table households {
+  id int [pk, increment]
+  name varchar(120) [not null]
+  currency char(3) [not null, default: 'EUR']
+  fiscal_year_start_month tinyint [not null, default: 1]
+  created_at int [not null]
+  updated_at int
+}
+
+Table users {
+  id int [pk, increment]
+  username varchar(255) [not null, unique]
+  password varchar(255) [not null]
+  email varchar(255) [not null]
+  first_name varchar(255) [not null]
+  last_name varchar(255) [not null]
+  activationCode varchar(255)
+  authKey varchar(255)
+  accessToken text
+  role_id int [not null, ref: > roles.id]
+  household_id int [ref: > households.id]
+  is_active smallint [not null, default: 0]
+  created_by int
+  created_at int [not null]
+}
+
+Table settings {
+  id int [pk, increment]
+  title varchar(256)
+  description varchar(256) [not null]
+  value varchar(2048)
+}
+
+Table budget_categories {
+  id int [pk, increment]
+  household_id int [not null, ref: > households.id]
+  parent_id int [ref: > budget_categories.id, note: 'NULL = macro-categoria']
+  type varchar(16) [not null, note: 'income, expense, both']
+  name varchar(120) [not null]
+  slug varchar(140) [not null]
+  sort_order int [not null, default: 0]
+  is_active boolean [not null, default: true]
+  grid_visible boolean [not null, default: true]
+  created_at int [not null]
+  updated_at int
+}
+
+Table installment_plans {
+  id int [pk, increment]
+  household_id int [not null, ref: > households.id]
+  category_id int [not null, ref: > budget_categories.id]
+  subcategory_id int [ref: > budget_categories.id]
+  name varchar(160) [not null]
+  amount decimal(12,2) [not null]
+  start_date date [not null]
+  end_date date
+  day_of_month tinyint [not null, default: 1]
+  status varchar(24) [not null, default: 'active']
+  notes text
+  created_by int [ref: > users.id]
+  created_at int [not null]
+  updated_at int
+}
+
+Table import_runs {
+  id int [pk, increment]
+  household_id int [not null, ref: > households.id]
+  category_id int [ref: > budget_categories.id]
+  subcategory_id int [ref: > budget_categories.id]
+  import_format varchar(32)
+  source_filename varchar(255)
+  source_hash varchar(64)
+  storage_path varchar(512)
+  file_size int
+  mime_type varchar(120)
+  status varchar(24) [not null, default: 'pending']
+  rows_total int [not null, default: 0]
+  rows_created int [not null, default: 0]
+  rows_skipped int [not null, default: 0]
+  errors_json text
+  started_at int
+  completed_at int
+  created_by int [ref: > users.id]
+  created_at int [not null]
+}
+
+Table transactions {
+  id int [pk, increment]
+  household_id int [not null, ref: > households.id]
+  type varchar(16) [not null, note: 'income, expense']
+  transaction_date date [not null]
+  amount decimal(12,2) [not null]
+  category_id int [not null, ref: > budget_categories.id]
+  subcategory_id int [ref: > budget_categories.id]
+  description varchar(255)
+  notes text
+  source varchar(24) [not null, default: 'manual']
+  import_run_id int [ref: > import_runs.id]
+  installment_plan_id int [ref: > installment_plans.id]
+  created_by int [ref: > users.id]
+  created_at int [not null]
+  updated_at int
+}

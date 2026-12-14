@@ -1,0 +1,13 @@
+.draft-card {
+    transition: box-shadow 0.15s;
+}
+.draft-card:hover {
+    box-shadow: 0 2px 8px rgba(0,0,0,.10);
+}
+.draft-card[data-view-url]:not([data-view-url=""]) {
+    cursor: pointer;
+}
+.draft-card:focus {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 2px;
+}

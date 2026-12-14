@@ -1,0 +1,17 @@
+{
+    "name": "homeledger",
+    "keywords": [
+        "yii2",
+        "pwa",
+        "budget",
+        "family finance"
+    ],
+    "scripts": {
+        "assets:sync": "node scripts/sync-tabler.mjs",
+        "test:e2e": "playwright test"
+    },
+    "devDependencies": {
+        "@tabler/core": "1.7.3",
+        "@playwright/test": "1.62.1"
+    }
+}

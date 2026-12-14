@@ -1,0 +1,10 @@
+# Codeception Functional Suite
+
+actor: FunctionalTester
+modules:
+    enabled:
+        - Asserts
+        - Yii2:
+            configFile: 'config/test.php'
+            cleanup: true
+            transaction: true

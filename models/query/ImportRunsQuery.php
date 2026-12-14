@@ -1,0 +1,12 @@
+<?php
+
+namespace app\models\query;
+
+class ImportRunsQuery extends \yii\db\ActiveQuery
+{
+    public function household(int $householdId)
+    {
+        return $this->andWhere(['household_id' => $householdId]);
+    }
+}
+

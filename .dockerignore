@@ -1,0 +1,10 @@
+storage/*
+.git
+.env
+config/secrets.php
+vendor
+node_modules
+runtime
+web/assets
+.db
+build

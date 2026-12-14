@@ -1,0 +1,27 @@
+vendor
+runtime
+
+.db
+
+# storage
+web/storage/
+web/uploads/
+web/assets/
+
+
+*.db
+
+# nodejs modules
+node_modules
+
+# docker environments
+.env
+
+# service worker file
+web/sw.js
+html/
+
+.setup_completed
+build/
+.codex/
+.claude/

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">HomeLedger logo</title>
+  <desc id="desc">Rounded square ledger icon with green bars and a house mark.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b2035"/>
+      <stop offset="100%" stop-color="#15324d"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2fa24d"/>
+      <stop offset="100%" stop-color="#54cc79"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <path d="M34 55 64 31l30 24v32a7 7 0 0 1-7 7H41a7 7 0 0 1-7-7Z" fill="#f3faf4" opacity=".96"/>
+  <path d="M49 89V66h30v23" fill="#d8ebdc"/>
+  <path d="M80 31h9a5 5 0 0 1 5 5v17L80 42Z" fill="url(#accent)"/>
+  <rect x="25" y="25" width="9" height="78" rx="4.5" fill="url(#accent)"/>
+  <rect x="44" y="102" width="40" height="8" rx="4" fill="url(#accent)" opacity=".95"/>
+  <rect x="53" y="75" width="8" height="8" rx="2" fill="#0b2035"/>
+  <rect x="67" y="75" width="8" height="8" rx="2" fill="#0b2035"/>
+</svg>

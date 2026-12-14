@@ -1,0 +1,128 @@
+services:
+  php:
+    build:
+      context: .
+      dockerfile: .docker/php/Dockerfile
+    entrypoint: ["/var/www/.docker/php/entrypoint.sh"]
+    command: ["php-fpm"]
+    volumes:
+      - .:/var/www
+    environment:
+      - APP_ENV=${APP_ENV:-prod}
+      - YII_DEBUG=${YII_DEBUG:-false}
+      - YII_ENV=${YII_ENV:-prod}
+      - DB_HOST=${DB_HOST:-db}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=${DB_NAME:-homeledger}
+      - DB_USER=${DB_USER:-homeledger}
+      - DB_PASSWORD=${DB_PASSWORD:-homeledger}
+      - HL_LLM_ENABLED=${HL_LLM_ENABLED:-0}
+      - HL_LLM_CLASSIFY_ENABLED=${HL_LLM_CLASSIFY_ENABLED:-0}
+      - HL_LLM_MODEL=${HL_LLM_MODEL:-gemma3:4b}
+      - HL_LLM_TIMEOUT_MS=${HL_LLM_TIMEOUT_MS:-120000}
+      - HL_LLM_CONFIDENCE_THRESHOLD=${HL_LLM_CONFIDENCE_THRESHOLD:-0.60}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - homeledger-net
+    healthcheck:
+      test: ["CMD-SHELL", "php-fpm -t >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      # Loopback only: a dockerised reverse proxy joins homeledger-net and targets homeledger-web:80.
+      - "${HOMELEDGER_BIND:-127.0.0.1}:${HOMELEDGER_PORT:-30202}:80"
+    volumes:
+      - .:/var/www
+      - ./.docker/nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      php:
+        condition: service_healthy
+    networks:
+      homeledger-net:
+        aliases:
+          - homeledger-web
+    restart: unless-stopped
+
+  cron:
+    build:
+      context: .
+      dockerfile: .docker/php/Dockerfile
+    entrypoint: ["/var/www/docker/cron-entry.sh"]
+    volumes:
+      - .:/var/www
+    environment:
+      - APP_ENV=${APP_ENV:-prod}
+      - YII_DEBUG=${YII_DEBUG:-false}
+      - YII_ENV=${YII_ENV:-prod}
+      - DB_HOST=${DB_HOST:-db}
+      - DB_PORT=${DB_PORT:-3306}
+      - DB_NAME=${DB_NAME:-homeledger}
+      - DB_USER=${DB_USER:-homeledger}
+      - DB_PASSWORD=${DB_PASSWORD:-homeledger}
+      - CRON_TZ=${CRON_TZ:-Europe/Rome}
+      - CRON_ENABLE_INSTALLMENTS=${CRON_ENABLE_INSTALLMENTS:-1}
+      - "CRON_INSTALLMENTS_SCHEDULE=${CRON_INSTALLMENTS_SCHEDULE:-0 1 * * *}"
+      - CRON_ENABLE_EMAIL_IMPORT=${CRON_ENABLE_EMAIL_IMPORT:-0}
+      - "CRON_EMAIL_IMPORT_SCHEDULE=${CRON_EMAIL_IMPORT_SCHEDULE:-* * * * *}"
+      - HL_LLM_ENABLED=${HL_LLM_ENABLED:-0}
+      - HL_LLM_CLASSIFY_ENABLED=${HL_LLM_CLASSIFY_ENABLED:-0}
+      - HL_LLM_MODEL=${HL_LLM_MODEL:-gemma3:4b}
+      - HL_LLM_TIMEOUT_MS=${HL_LLM_TIMEOUT_MS:-120000}
+      - HL_LLM_CONFIDENCE_THRESHOLD=${HL_LLM_CONFIDENCE_THRESHOLD:-0.60}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - homeledger-net
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      - MYSQL_DATABASE=${DB_NAME:-homeledger}
+      - MYSQL_USER=${DB_USER:-homeledger}
+      - MYSQL_PASSWORD=${DB_PASSWORD:-homeledger}
+      - MYSQL_ROOT_PASSWORD=${DB_ROOT_PASSWORD:-change_me_root}
+    volumes:
+      - homeledger-db-data:/var/lib/mysql
+    # Host access only for local DB tools; never on public interfaces. The app uses db:3306.
+    ports:
+      - "127.0.0.1:${DB_EXPOSE_PORT:-3307}:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - homeledger-net
+    restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama:latest
+    entrypoint: ["/bin/bash", "/modelfiles/entrypoint.sh"]
+    environment:
+      - HL_LLM_MODEL=${HL_LLM_MODEL:-gemma3:4b}
+    volumes:
+      - ollama_data:/root/.ollama
+      - ./.docker/ollama:/modelfiles:ro
+    networks:
+      - homeledger-net
+    restart: unless-stopped
+
+networks:
+  homeledger-net:
+    driver: bridge
+
+volumes:
+  homeledger-db-data:
+  ollama_data:

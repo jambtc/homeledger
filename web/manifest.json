@@ -1,0 +1,77 @@
+{
+  "id": "/",
+  "name": "HomeLedger",
+  "short_name": "Home Ledger",
+  "description": "Bilancio familiare mobile-first",
+  "lang": "it-IT",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#134e4a",
+  "theme_color": "#134e4a",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-48x48.png",
+      "type": "image/png",
+      "sizes": "48x48",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-96x96.png",
+      "type": "image/png",
+      "sizes": "96x96",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-144x144.png",
+      "type": "image/png",
+      "sizes": "144x144",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-192x192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-256x256.png",
+      "type": "image/png",
+      "sizes": "256x256",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-384x384.png",
+      "type": "image/png",
+      "sizes": "384x384",
+      "purpose": "any"
+    },
+    {
+      "src": "bundles/sw/src/images/icons/app-icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Dashboard",
+      "url": "/",
+      "description": "Riepilogo bilancio"
+    },
+    {
+      "name": "Movimenti",
+      "url": "/transactions",
+      "description": "Inserisci spese e entrate"
+    },
+    {
+      "name": "Report",
+      "url": "/reports",
+      "description": "Riepilogo annuale"
+    }
+  ]
+}

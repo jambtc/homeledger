@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace app\controllers;
+
+use app\components\TelegramBot;
+use app\models\Users;
+use Yii;
+use yii\filters\AccessControl;
+use yii\filters\VerbFilter;
+use yii\web\Response;
+
+class TelegramSettingsController extends BaseController
+{
+    public function behaviors(): array
+    {
+        return [
+            'verbs' => [
+                'class' => VerbFilter::class,
+                'actions' => [
+                    'save' => ['POST'],
+                    'verify' => ['POST'],
+                    'link-start' => ['POST'],
+                    'link-confirm' => ['POST'],
+                    'test' => ['POST'],
+                    'clear' => ['POST'],
+                    'toggle' => ['POST'],
+                ],
+            ],
+            'access' => [
+                'class' => AccessControl::class,
+                'rules' => [
+                    [
+                        'allow' => true,
+                        'roles' => ['@'],
+                    ],
+                ],
+                'denyCallback' => fn() => $this->denyAccess(),
+            ],
+        ];
+    }
+
+    public function actionIndex()
+    {
+        $model = $this->currentUser();
+        return $this->render('index', ['model' => $model]);
+    }
+
+    public function actionSave(): Response
+    {
+        $model  = $this->currentUser();
+        $token  = trim((string)Yii::$app->request->post('telegram_bot_token', ''));
+        $chatId = trim((string)Yii::$app->request->post('telegram_chat_id', ''));
+
+        if ($token === '' || $chatId === '') {
+            Yii::$app->session->setFlash('error', Yii::t('app', 'Bot token and Chat ID are required.'));
+            return $this->redirect(['index']);
+        }
+
+        $model->telegram_bot_token = $token;
+        $model->telegram_chat_id   = $chatId;
+        $model->telegram_enabled   = 1;
+        $model->save(false);
+
+        Yii::$app->session->setFlash('success', Yii::t('app', 'Telegram configured.'));
+        return $this->redirect(['index']);
+    }
+
+    public function actionVerify(): Response
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $model = $this->currentUser();
+        $token = trim((string)Yii::$app->request->post('telegram_bot_token', Yii::$app->request->post('token', '')));
+
+        if ($token === '') {
+            return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Bot token is required.')]);
+        }
+
+        $result = TelegramBot::verifyBot($token);
+        if (($result['ok'] ?? false) === true) {
+            $model->telegram_bot_token = $token;
+            $model->save(false);
+        }
+
+        return $this->asJson($result);
+    }
+
+    public function actionLinkStart(): Response
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $model = $this->currentUser();
+        $postedToken = trim((string)Yii::$app->request->post('telegram_bot_token', Yii::$app->request->post('token', '')));
+        $token = $postedToken !== '' ? $postedToken : trim((string)$model->telegram_bot_token);
+
+        if ($token === '') {
+            return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Verify bot first.')]);
+        }
+
+        $verify = TelegramBot::verifyBot($token);
+        if (($verify['ok'] ?? false) !== true || empty($verify['username'])) {
+            return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Bot is not valid.')]);
+        }
+
+        $model->telegram_bot_token = $token;
+        $model->save(false);
+
+        $data = TelegramBot::buildDeepLink((string)$verify['username'], (int)$model->id);
+        return $this->asJson(['ok' => true] + $data);
+    }
+
+    public function actionLinkConfirm(): Response
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $model = $this->currentUser();
+        $tokenHash = trim((string)Yii::$app->request->post('token_hash', ''));
+        $token = trim((string)$model->telegram_bot_token);
+
+        if ($token === '' || $tokenHash === '') {
+            return $this->asJson(['found' => false, 'error' => Yii::t('app', 'Missing Telegram link data.')]);
+        }
+
+        $result = TelegramBot::findChatForTokenHash($token, $tokenHash);
+        if (($result['found'] ?? false) === true && !empty($result['chat_id'])) {
+            $model->telegram_chat_id = (string)$result['chat_id'];
+            $model->telegram_enabled = 1;
+            $model->save(false);
+        }
+
+        return $this->asJson($result);
+    }
+
+    public function actionTest(): Response
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $model = $this->currentUser();
+
+        $token  = trim((string)Yii::$app->request->post('telegram_bot_token', '')) ?: (string)$model->telegram_bot_token;
+        $chatId = trim((string)(Yii::$app->request->post('telegram_chat_id', '') ?: $model->telegram_chat_id));
+
+        if ($token === '' || $chatId === '') {
+            return $this->asJson(['ok' => false, 'message' => Yii::t('app', 'Bot token and Chat ID are required.')]);
+        }
+
+        $ok = TelegramBot::sendMessage($token, $chatId, '✅ HomeLedger: test notifica funzionante!');
+        return $this->asJson([
+            'ok'      => $ok,
+            'message' => $ok
+                ? Yii::t('app', 'Message sent successfully!')
+                : Yii::t('app', 'Send failed — check token and Chat ID.'),
+        ]);
+    }
+
+    public function actionClear(): Response
+    {
+        $this->currentUser()->clearTelegram();
+        Yii::$app->session->setFlash('success', Yii::t('app', 'Telegram removed.'));
+        return $this->redirect(['index']);
+    }
+
+    public function actionToggle(): Response
+    {
+        $model = $this->currentUser();
+        if ($model->isTelegramConfigured()) {
+            $model->telegram_enabled = $model->telegram_enabled ? 0 : 1;
+            $model->save(false);
+        }
+        return $this->redirect(['index']);
+    }
+
+    private function currentUser(): Users
+    {
+        return Users::findOne(Yii::$app->user->id);
+    }
+}

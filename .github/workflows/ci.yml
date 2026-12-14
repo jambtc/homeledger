@@ -1,0 +1,192 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - develop
+      - 'feature/**'
+      - 'sip/**'
+  pull_request:
+    branches:
+      - develop
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    name: PHP lint & tests
+    runs-on: ubuntu-latest
+
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: homeledger_test
+          MYSQL_USER: homeledger
+          MYSQL_PASSWORD: homeledger
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.36'
+          extensions: pdo, pdo_mysql, mbstring, intl, gd, zip, bcmath, gmp, imap, imagick
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --no-interaction
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Verify frontend assets
+        run: |
+          npm ci
+          npm run assets:sync
+          git diff --exit-code -- web/bundles/tabler
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: PHP syntax check
+        run: find . -path ./vendor -prune -o -name "*.php" -print0 | xargs -0 -n 1 php -l
+
+      - name: Check platform requirements
+        run: composer check-platform-reqs
+
+      - name: Copy test env
+        run: |
+          cp .env.example .env
+          sed -i 's/DB_HOST=db/DB_HOST=127.0.0.1/' .env
+          sed -i 's/DB_NAME=homeledger/DB_NAME=homeledger_test/' .env
+
+      - name: Run unit tests
+        run: composer test:unit
+
+      - name: Prepare functional database
+        run: php yii migrate --interactive=0
+
+      - name: Run functional tests
+        run: composer test:functional
+
+  e2e:
+    name: Browser E2E (isolated fixtures)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      YII_ENV: prod
+      YII_DEBUG: '0'
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      DB_NAME: homeledger_sip41
+      DB_USER: sip41
+      DB_PASSWORD: sip41_test_only
+      MAIL_USE_FILE_TRANSPORT: '1'
+      HL_EMAIL_IMPORT_MARK_SEEN: '0'
+      HL_LLM_ENABLED: '0'
+      CRON_ENABLE_EMAIL_IMPORT: '0'
+      HOMELEDGER_E2E_SEED: '1'
+      HOMELEDGER_E2E_URL: http://127.0.0.1:8080
+      HOMELEDGER_MERGE_E2E: '1'
+      HOMELEDGER_EMAIL_E2E: '1'
+      HOMELEDGER_REPORT_E2E: '1'
+      HOMELEDGER_GRID_E2E: '1'
+      PLAYWRIGHT_HTML_OUTPUT_DIR: tests/_output/e2e-report
+      PLAYWRIGHT_HTML_OPEN: never
+
+    services:
+      db:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: homeledger_sip41
+          MYSQL_USER: sip41
+          MYSQL_PASSWORD: sip41_test_only
+          MYSQL_ROOT_PASSWORD: e2e_root_test_only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3.36'
+          extensions: pdo, pdo_mysql, mbstring, intl, gd, zip, bcmath, gmp, imap, imagick
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies and assets
+        run: |
+          composer install --no-interaction --prefer-dist --optimize-autoloader
+          npm ci
+          npm run assets:sync
+          npx playwright install --with-deps chromium
+          mkdir -p runtime web/assets
+
+      - name: Prepare isolated database
+        run: |
+          php yii migrate --interactive=0
+          php tests/e2e/seed.php
+          php tests/e2e/seed-merges.php
+          php tests/e2e/seed-emails.php
+          php tests/e2e/seed-reports.php
+          php tests/e2e/seed-grid.php
+
+      - name: Start isolated application
+        run: |
+          php -S 127.0.0.1:8080 -t web > "$RUNNER_TEMP/homeledger-e2e.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/homeledger-e2e.pid"
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --output /dev/null "$HOMELEDGER_E2E_URL/site/login"; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Isolated E2E application did not become ready."
+          exit 1
+
+      - name: Run all browser workflows
+        run: npm run test:e2e -- --forbid-only --reporter=line,html
+
+      - name: Upload browser report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: homeledger-e2e
+          path: |
+            tests/_output/e2e/
+            tests/_output/e2e-report/
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Stop isolated application
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/homeledger-e2e.pid" ]; then
+            kill "$(cat "$RUNNER_TEMP/homeledger-e2e.pid")" || true
+          fi
+
