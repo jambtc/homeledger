@@ -11,7 +11,6 @@ Obiettivo: registrare entrate e uscite da smartphone, classificarle per macroare
 ## Scelte iniziali
 
 - Nome progetto: `HomeLedger`
-- Directory target: `/var/www/homeledger`
 - Base tecnica: Yii2 + AdminLTE 3 + Bootstrap.
 - Dati core: una tabella movimenti con tipo (`income` / `expense`), data, importo, macroarea, subcategoria, note.
 - UI: mobile-first, installabile come PWA.
@@ -22,3 +21,7 @@ Obiettivo: registrare entrate e uscite da smartphone, classificarle per macroare
 - I dati restano dopo `docker compose down` e `docker compose up`.
 - I dati vengono rimossi solo con `docker compose down -v` (rimuove anche i volumi).
 - Config default in `.env.example`: `DB_HOST=db`.
+
+## Licenza
+
+HomeLedger è distribuito con licenza GPL-3.0-or-later: vedi [LICENSE](LICENSE).
