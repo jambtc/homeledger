@@ -35,7 +35,6 @@
         "ramsey/uuid": "^4.7",
         "aws/aws-sdk-php": "^3.296",
         "scotthuangzl/yii2-google-chart": "dev-master",
-        "symfony/amazon-mailer": "^7.2",
         "bower-asset/toastr": "^2.1",
         "jambtc/yii2-toastr-widget": "dev-main",
         "tecnickcom/tcpdf": "^6.10",

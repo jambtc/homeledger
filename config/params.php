@@ -3,7 +3,7 @@ $secretsFile = __DIR__ . '/secrets.php';
 $secrets = require (is_file($secretsFile) ? $secretsFile : __DIR__ . '/secrets.example.php');
 $version = require __DIR__ . '/version.php';
 $emailImportMarkSeen = $_ENV['HL_EMAIL_IMPORT_MARK_SEEN'] ?? getenv('HL_EMAIL_IMPORT_MARK_SEEN');
-if ($emailImportMarkSeen === false) $emailImportMarkSeen = YII_ENV_DEV ? '0' : '1';
+if ($emailImportMarkSeen === false || $emailImportMarkSeen === '') $emailImportMarkSeen = YII_ENV_DEV ? '0' : '1';
 
 return [
     'bsVersion' => '5.x', // this will set globally `bsVersion` to Bootstrap 5.x for all Krajee Extensions
@@ -98,10 +98,7 @@ return [
     /**
      * PRIVACY SETTINGS
      */
-    'dpoEmail' => $secrets['dpoEmail'],
-    'pecEmail' => $secrets['pecEmail'],
-    'infoEmail' => $secrets['infoEmail'],
-
+    // Privacy notice URL (shared JamProjects page).
     'privacy' => $secrets['privacy'],
 
     'imap_host' => $secrets['imap_host'],

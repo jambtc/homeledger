@@ -22,6 +22,8 @@ use app\models\forms\SignupWebmasterForm;
 
 class SiteController extends BaseController
 {
+    public const PRIVACY_URL = 'https://jamprojects.it/privacy#homeledger';
+
     public function behaviors()
     {
         return [
@@ -74,14 +76,17 @@ class SiteController extends BaseController
         }
     }
 
+    /**
+     * The privacy notice lives on the JamProjects site, shared by all its apps.
+     */
     public function actionPolicy()
     {
-        if (!Yii::$app->user->isGuest) {
-            return $this->redirect(['site/index']);
+        $url = (string)(Yii::$app->params['privacy'] ?? '');
+        if (!preg_match('#^https://#', $url)) {
+            $url = self::PRIVACY_URL;
         }
 
-        $this->layout = 'login-page';
-        return $this->render('landing-render-policy');
+        return $this->redirect($url);
     }
 
     public function actionIndex()
