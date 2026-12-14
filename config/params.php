@@ -98,10 +98,7 @@ return [
     /**
      * PRIVACY SETTINGS
      */
-    'dpoEmail' => $secrets['dpoEmail'],
-    'pecEmail' => $secrets['pecEmail'],
-    'infoEmail' => $secrets['infoEmail'],
-
+    // Privacy notice URL (shared JamProjects page).
     'privacy' => $secrets['privacy'],
 
     'imap_host' => $secrets['imap_host'],

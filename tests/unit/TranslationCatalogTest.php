@@ -20,7 +20,6 @@ class TranslationCatalogTest extends \Codeception\Test\Unit
         $catalog = require dirname(__DIR__, 2) . '/messages/en-US/app.php';
         $this->assertSame('Email Import', $catalog['Email Import']);
         $this->assertSame('Movement confirmed.', $catalog['Movement confirmed.']);
-        $this->assertSame("@@9. Data Subject's Rights@@", $catalog['privacy.section9.title']);
     }
 
     public function testBalanceMessagesHaveItalianTranslationsWithEnglishKeys(): void

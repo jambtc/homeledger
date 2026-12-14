@@ -34,10 +34,7 @@ return [
     'footer_society' => $env('APP_FOOTER_SOCIETY', 'HomeLedger'),
     'footer_link' => $env('APP_FOOTER_LINK', 'http://localhost:30202'),
     'secret_hash_key' => $env('APP_SECRET_HASH_KEY', 'change-me-homeledger-hash-key'),
-    'dpoEmail' => $env('APP_DPO_EMAIL', 'privacy@example.test'),
-    'pecEmail' => $env('APP_PEC_EMAIL', 'pec@example.test'),
-    'infoEmail' => $env('APP_INFO_EMAIL', 'info@example.test'),
-    'privacy' => $env('APP_PRIVACY_URL', '#'),
+    'privacy' => $env('APP_PRIVACY_URL', 'https://jamprojects.it/privacy#homeledger'),
 
     'imap_host' => $env('IMAP_EMAIL_HOST', 'imap.gmail.com'),
     'imap_port' => (int) $env('IMAP_EMAIL_PORT', '993'),
