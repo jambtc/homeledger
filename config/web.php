@@ -141,7 +141,7 @@ $config = [
         'mailer' => [
             'class' => \yii\symfonymailer\Mailer::class,
             'transport' => [
-                'dsn' => 'ses+smtps://' . $secrets['mail_username'] . ':' . urlencode($secrets['mail_password']) . '@' . $secrets['mail_host'] . ':' . $secrets['mail_port']
+                'dsn' => \app\components\MailerDsn::build($secrets),
             ],
             'viewPath' => '@app/mail',
             // send all mails to a file by default. You have to set
