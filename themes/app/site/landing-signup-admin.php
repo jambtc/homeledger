@@ -111,6 +111,10 @@ $this->title = Yii::t('app', 'Create user account');
                 ) ?>
             </div>
 
+            <p class="small text-muted text-center mt-2 mb-0">
+                <?= Yii::t('app', 'By creating an account you confirm that you have read the {link}.', ['link' => Html::a(Yii::t('app', 'privacy policy'), ['/site/policy'])]) ?>
+            </p>
+
             <div class="auth-links-row">
                 <?= Html::a(
                     '<i class="fas fa-arrow-left me-2"></i>' . Yii::t('app', 'Back to login'),

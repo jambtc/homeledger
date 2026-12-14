@@ -664,4 +664,6 @@ return [
     'HomeLedger is the household budget app for families: shared income and expenses, categories, reports and bank statement imports.' => 'HomeLedger est l\'application de budget familial : revenus et dépenses partagés, catégories, rapports et import des relevés bancaires.',
     'Privacy policy' => 'Politique de confidentialité',
     'User created, but the email could not be sent. Ask the user to use "I forgot my password".' => 'Utilisateur créé, mais l\'e-mail n\'a pas pu être envoyé. Demandez-lui d\'utiliser « J’ai oublié mon mot de passe ».',
+    'By creating an account you confirm that you have read the {link}.' => 'En créant un compte, vous confirmez avoir lu la {link}.',
+    'The new member will receive an email to choose a password. How their data is handled: {link}.' => 'Le nouveau membre recevra un e-mail pour choisir un mot de passe. Traitement de ses données : {link}.',
 ];

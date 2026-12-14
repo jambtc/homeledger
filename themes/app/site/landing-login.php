@@ -123,6 +123,11 @@ $this->title = Yii::t('app', 'Login');
                     Url::to(['site/how-it-works']),
                     ['class' => 'auth-link']
                 ) ?>
+                <?= Html::a(
+                    '<i class="fas fa-user-shield me-2"></i>' . Yii::t('app', 'Privacy policy'),
+                    ['/site/policy'],
+                    ['class' => 'auth-link']
+                ) ?>
             </div>
 
             <?php ActiveForm::end(); ?>
