@@ -662,4 +662,6 @@ return [
     'Manage' => 'Gestionar',
     'Installment Plans' => 'Planes a plazos',
     'HomeLedger is the household budget app for families: shared income and expenses, categories, reports and bank statement imports.' => 'HomeLedger es la app de presupuesto familiar: ingresos y gastos compartidos, categorías, informes e importación de extractos bancarios.',
+    'Privacy policy' => 'Política de privacidad',
+    'User created, but the email could not be sent. Ask the user to use "I forgot my password".' => 'Usuario creado, pero no se pudo enviar el correo. Pide al usuario que use "Olvidé mi contraseña".',
 ];

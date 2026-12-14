@@ -662,4 +662,6 @@ return [
     'Manage' => 'Gérer',
     'Installment Plans' => 'Plans de versement',
     'HomeLedger is the household budget app for families: shared income and expenses, categories, reports and bank statement imports.' => 'HomeLedger est l\'application de budget familial : revenus et dépenses partagés, catégories, rapports et import des relevés bancaires.',
+    'Privacy policy' => 'Politique de confidentialité',
+    'User created, but the email could not be sent. Ask the user to use "I forgot my password".' => 'Utilisateur créé, mais l\'e-mail n\'a pas pu être envoyé. Demandez-lui d\'utiliser « J’ai oublié mon mot de passe ».',
 ];
