@@ -159,6 +159,8 @@ body {
 
 .auth-brand-title {
   margin: 0;
+  /* Headings get the dark text colour from the app theme: keep the panel's light text. */
+  color: #eff8f0;
   font-size: clamp(2rem, 4vw, 3.6rem);
   line-height: .96;
   font-weight: 800;

@@ -67,7 +67,18 @@ final class PasswordResetCest
 
     public function publicPagesLinkThePrivacyNotice(FunctionalTester $I): void
     {
-        $I->amOnRoute('site/login');
-        $I->seeElement('footer a[href="/site/policy"]');
+        // The footer is hidden below 992px, so each page also links the notice in its content.
+        foreach (['site/login' => '.auth-secondary-action', 'site/register' => 'form', 'site/index' => '.hiw-bottom-cta'] as $route => $container) {
+            $I->amOnRoute($route);
+            $I->seeElement($container . ' a[href="/site/policy"]');
+            $I->seeElement('footer a[href="/site/policy"]');
+        }
+    }
+
+    public function memberFormLinksThePrivacyNotice(FunctionalTester $I): void
+    {
+        $I->amLoggedInAs(Users::findOne(['email' => $this->email])->id);
+        $I->amOnRoute('users/create');
+        $I->seeElement('form a[href="/site/policy"]');
     }
 }

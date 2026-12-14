@@ -63,6 +63,14 @@ $selectedRoleLabel = $role_list[$model->role_id] ?? null;
             </div>
         <?php endif; ?>
 
+        <?php if ($model instanceof \app\models\forms\UserAddAdminForm): ?>
+        <div class="col-md-12">
+            <p class="small text-muted">
+                <?= Yii::t('app', 'The new member will receive an email to choose a password. How their data is handled: {link}.', ['link' => Html::a(Yii::t('app', 'privacy policy'), ['/site/policy'])]) ?>
+            </p>
+        </div>
+        <?php endif; ?>
+
         <div class="col-md-12">
             <div class="form-group text-end d-flex justify-content-end gap-2">
                 <?= Html::a('<i class="fas fa-times me-1"></i>' . Yii::t('app', 'Cancel'), ['index'], ['class' => 'btn btn-outline-secondary']) ?>

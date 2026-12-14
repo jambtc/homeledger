@@ -680,4 +680,6 @@ return [
     'Email body' => 'Email body',
     'Privacy policy' => '',
     'User created, but the email could not be sent. Ask the user to use "I forgot my password".' => '',
+    'By creating an account you confirm that you have read the {link}.' => '',
+    'The new member will receive an email to choose a password. How their data is handled: {link}.' => '',
 ];

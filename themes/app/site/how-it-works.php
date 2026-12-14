@@ -118,6 +118,7 @@ $this->registerLinkTag(['rel' => 'canonical', 'href' => Url::home(true)]);
             <?= Html::a(Yii::t('app', 'Create free account'), Url::to(['site/register']), ['class' => 'btn btn-primary btn-lg hiw-btn-primary']) ?>
             <?= Html::a(Yii::t('app', 'Back to login'), Url::to(['site/login']), ['class' => 'btn btn-outline-secondary btn-lg hiw-btn-outline']) ?>
         </div>
+        <p class="small mt-3 mb-0"><?= Html::a(Yii::t('app', 'Privacy policy'), ['/site/policy']) ?></p>
     </div>
 
 </div>
