@@ -62,6 +62,10 @@ return [
      * Set the nonce timeout for activate user
      */
     'nonce.timeout' => 24 * 60 * 60,
+    /**
+     * Self-registered accounts never activated are deleted after this many seconds (SIP-050)
+     */
+    'user.unactivatedTtl' => 48 * 60 * 60,
 
     /**
      * Set the password reset token expiration time.

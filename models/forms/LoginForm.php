@@ -18,6 +18,9 @@ class LoginForm extends Model
     public $password;
     public $rememberMe = true;
 
+    /** True when the password is right but the account still waits for email activation. */
+    public bool $pendingActivation = false;
+
     private $_user = null;
 
 
@@ -52,6 +55,9 @@ class LoginForm extends Model
 
             if (!$user || !$user->validatePassword($this->password)) {
                 $this->addError($attribute, Yii::t('app','Incorrect username or password.'));
+            } else if ((int)$user->is_active === Users::STATUS_ACCOUNT_INSERTED) {
+                $this->pendingActivation = true;
+                $this->addError($attribute, Yii::t('app', 'Your account is not activated yet. Open the link in the email we sent you.'));
             } else if (!$user->isActive()) {
                 $this->addError($attribute, Yii::t('app','User is not active.'));
             } 

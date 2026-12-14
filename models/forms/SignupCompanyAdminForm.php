@@ -2,6 +2,7 @@
 
 namespace app\models\forms;
 
+use app\components\AccountActivation;
 use app\components\Log;
 use app\models\Households;
 use app\models\Roles;
@@ -18,6 +19,9 @@ class SignupCompanyAdminForm extends Model
     public $password;
     public $repeat_password;
 
+    /** Honeypot: hidden in the form, only bots fill it (SIP-050). */
+    public $website = '';
+
     public function rules()
     {
         return [
@@ -31,12 +35,7 @@ class SignupCompanyAdminForm extends Model
                 'message' => Yii::t('app', 'You cannot use this email.')
             ],
             ['email', 'email'],
-            [
-                'email',
-                'unique',
-                'targetClass' => Users::class,
-                'message' => Yii::t('app', 'The email entered has already been used.')
-            ],
+            ['website', 'string', 'max' => 255],
             [['password', 'first_name', 'last_name', 'email', 'repeat_password'], 'required'],
             ['password', 'string', 'min' => 8],
             ['repeat_password', 'compare', 'compareAttribute' => 'password'],
@@ -64,10 +63,30 @@ class SignupCompanyAdminForm extends Model
         return Users::STATUS_ACCOUNT_INSERTED;
     }
 
-    public function signup(): Users|false
+    /**
+     * Creates a pending account and sends the activation link.
+     * Returns true also when nothing is created (honeypot filled, address already registered),
+     * so the answer never reveals whether an address is in use.
+     */
+    public function signup(): bool
     {
         if (!$this->validate()) {
             return false;
+        }
+
+        if ((string)$this->website !== '') {
+            Yii::info('Sign-up discarded: honeypot filled.', __METHOD__);
+            return true;
+        }
+
+        $existing = Users::find()
+            ->where(['or', ['email' => $this->email], ['username' => $this->email]])
+            ->one();
+        if ($existing !== null) {
+            if ((int)$existing->is_active === Users::STATUS_ACCOUNT_INSERTED) {
+                AccountActivation::send($existing);
+            }
+            return true;
         }
 
         $connection = Yii::$app->db;
@@ -97,7 +116,9 @@ class SignupCompanyAdminForm extends Model
             ]);
             Log::save(Yii::$app->controller->id, Yii::$app->controller->action->id, $message);
 
-            return $user;
+            AccountActivation::send($user);
+
+            return true;
         } catch (\Throwable $e) {
             $transaction->rollBack();
             Yii::error($e, __METHOD__);
@@ -133,10 +154,10 @@ class SignupCompanyAdminForm extends Model
         $user->last_name = $this->last_name;
         $user->email = $this->email;
         $user->authKey = Yii::$app->security->generateRandomString();
-        $user->activationCode = null;
+        $user->generatePasswordResetToken();
         $user->role_id = $roleId;
         $user->household_id = $household->id;
-        $user->is_active = Users::STATUS_ACCOUNT_ACTIVE;
+        $user->is_active = self::pendingActivationStatus();
         $user->created_at = time();
 
         return $user;

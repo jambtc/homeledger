@@ -9,13 +9,14 @@ use yii\web\BadRequestHttpException;
 use yii\web\NotFoundHttpException;
 use yii\web\Response;
 use yii\db\Expression;
-use app\components\Crypt;
 use app\components\Log;
+use app\components\SignupThrottle;
 use app\models\BudgetCategories;
 use app\models\Transactions;
 use app\models\Users;
 use app\models\forms\LoginForm;
 use app\models\forms\PasswordResetRequestForm;
+use app\models\forms\ResendActivationForm;
 use app\models\forms\ResetPasswordForm;
 use app\models\forms\SignupCompanyAdminForm;
 use app\models\forms\SignupWebmasterForm;
@@ -318,8 +319,10 @@ class SiteController extends BaseController
         $model = new SignupCompanyAdminForm();
 
         if ($this->request->isPost && $model->load($this->request->post())) {
-            if ($model->signup()) {
-                Yii::$app->session->setFlash('success', Yii::t('app', 'Account registered successfully. You can now login to application.'));
+            if (!SignupThrottle::allowIpAttempt((string)$this->request->userIP)) {
+                Yii::$app->session->setFlash('warning', Yii::t('app', 'Too many attempts. Please try again later.'));
+            } elseif ($model->signup()) {
+                Yii::$app->session->setFlash('success', self::activationSentMessage());
                 return $this->redirect(['/site/login']);
             }
         }
@@ -369,48 +372,50 @@ class SiteController extends BaseController
         return $this->render('landing-resetPassword', ['model' => $model]);
     }
 
-    public function actionActivate($id, $sign)
+    public function actionActivate($token = null)
     {
-        $this->layout = 'login-page';
-
-        $id_decrypted = Crypt::decrypt($id);
-        $user = Users::findOne($id_decrypted);
+        $user = Users::findByActivationToken($token);
 
         if ($user === null) {
-            Yii::$app->session->setFlash('warning', Yii::t('app', '<strong>Error 8503</strong> Your account doesn\'t exist. You need to register again.'));
-            return $this->redirect(['/site/login']);
-        }
-
-        $diff = time() - (int)substr($user->activationCode, 0, 10);
-        if ($diff > Yii::$app->params['nonce.timeout']) {
-            if ($user->is_active == Users::STATUS_ACCOUNT_INSERTED) {
-                $user->delete();
-            }
-            Yii::$app->session->setFlash('warning', Yii::t('app', '<strong>Error 8501</strong> The activation time has expired. You need to register again.'));
-            return $this->redirect(['/site/login']);
-        }
-
-        $signature = base64_encode(hash_hmac(
-            'sha512',
-            hash('sha256', $user->activationCode . $user->authKey, true),
-            base64_decode($user->authKey),
-            true
-        ));
-
-        if (!hash_equals($signature, $sign)) {
-            if ($user->is_active == Users::STATUS_ACCOUNT_INSERTED) {
-                $user->delete();
-            }
-            Yii::$app->session->setFlash('warning', Yii::t('app', '<strong>Error 8502</strong> Invalid activation signature. You need to register again.'));
-            return $this->redirect(['/site/login']);
+            Yii::$app->session->setFlash('warning', Yii::t('app', 'This activation link is not valid or has expired. Ask for a new one below.'));
+            return $this->redirect(['/site/resend-activation']);
         }
 
         $user->activationCode = null;
         $user->is_active = Users::STATUS_ACCOUNT_ACTIVE;
-        $user->save(false);
+        $user->save(false, ['activationCode', 'is_active']);
 
+        Log::save($this->id, $this->action->id, Yii::t('app', 'User {user} has activated the account.', ['user' => $user->username]));
         Yii::$app->session->setFlash('success', Yii::t('app', 'You have successfully activated your account.'));
         return $this->redirect(['/site/login']);
+    }
+
+    public function actionResendActivation()
+    {
+        if (!Yii::$app->user->isGuest) {
+            return $this->redirect(['site/index']);
+        }
+
+        $this->layout = 'login-page';
+        $model = new ResendActivationForm();
+
+        if ($model->load($this->request->post()) && $model->validate()) {
+            if (!SignupThrottle::allowIpAttempt((string)$this->request->userIP)) {
+                Yii::$app->session->setFlash('warning', Yii::t('app', 'Too many attempts. Please try again later.'));
+            } else {
+                $model->send();
+                Yii::$app->session->setFlash('success', self::activationSentMessage());
+                return $this->redirect(['/site/login']);
+            }
+        }
+
+        return $this->render('landing-resend-activation', ['model' => $model]);
+    }
+
+    /** Same answer for new, pending, active and unknown addresses (SIP-050). */
+    private static function activationSentMessage(): string
+    {
+        return Yii::t('app', 'If the address can be activated, we have sent a link to it. Check your inbox (and the spam folder) and open the link within 24 hours.');
     }
 
     private function normalizeYear(string $value, int $fallback): int
@@ -423,6 +428,7 @@ class SiteController extends BaseController
     {
         return str_pad((string)$month, 2, '0', STR_PAD_LEFT);
     }
+
 
     public function actionHowItWorks()
     {

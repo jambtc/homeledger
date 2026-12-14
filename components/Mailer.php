@@ -5,9 +5,6 @@ use Yii;
 use yii\base\Component;
 use yii\helpers\Html;
 
-use Aws\Ses\SesClient;
-use Aws\Exception\AwsException;
-use Aws\Exception\CredentialsException;
 
 class Mailer extends Component
 {
@@ -146,15 +143,13 @@ class Mailer extends Component
 
     // link per l'attivazione dell'account per utenti standard
     public static function accountActivationToken($user){
-        // do the sign
-        $sign = base64_encode(hash_hmac('sha512', hash('sha256', $user->activationCode . $user->authKey, true), base64_decode($user->authKey), true));
-        $URL = Yii::$app->urlManager->createAbsoluteUrl(['site/activate','id' => Crypt::encrypt($user->id), 'sign' => $sign]);
+        $URL = Yii::$app->urlManager->createAbsoluteUrl(['site/activate', 'token' => $user->activationCode]);
 
         $body = "<div>
                     <p style='font-size:34px;color:rgb(57,150,220)'>" . Yii::t('app','Account registration') . "</p>
                 </div>
                 <div>
-                    <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app','Hi') . ", <strong>" . ($user->first_name ?? $user->username) . "</strong>.</p>
+                    <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app','Hi') . ", <strong>" . Html::encode($user->first_name ?? $user->username) . "</strong>.</p>
                 </div>
                 <div>
                     <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app','Someone requested to register a new account.') ."
@@ -163,13 +158,13 @@ class Mailer extends Component
                 </div>
                 <div>
                     <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app', 'This is your username: {username}',[
-                        'username' => $user->username,
+                        'username' => Html::encode($user->username),
                     ]) . "
                     </p>
                 </div>
 
                 <div style='margin-top: 28px;'>
-                    <a href='" . $URL . "' data-method='POST'>
+                    <a href='" . Html::encode($URL) . "'>
                         <button type='button' style='padding: 3px 3px 3px 3px;
                             outline: none;
                             cursor: pointer;
@@ -184,6 +179,9 @@ class Mailer extends Component
                             " . Yii::t('app','Activate account') . "
                         </button>
                     </a>
+                </div>
+                <div>
+                    <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app', 'The link is valid for 24 hours. Accounts not activated within 48 hours are deleted.') . "</p>
                 </div>
                 <div>
                     <p style='margin-top: 28px;font-size: 14px;'>" . Yii::t('app','Cheers,') . "
