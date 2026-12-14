@@ -128,7 +128,8 @@ class UserAddAdminForm extends Model
                     $model->household_id = Yii::$app->user->identity->household_id;
                 }
                 $model->is_active = Users::STATUS_ACCOUNT_ACTIVE;
-                // $model->generatePasswordResetToken(); 
+                // The welcome email carries a password reset link, so the token must exist.
+                $model->generatePasswordResetToken();
 
                 $model->created_at = time();
                 $model->created_by = Yii::$app->user->identity->id ?? null;
@@ -146,12 +147,12 @@ class UserAddAdminForm extends Model
                 // il commit può avvenire ora
                 $transaction->commit();
 
-                // INVIO MAIL 
+                // The user exists even if the email fails: say so instead of rolling back a committed transaction.
                 $mailer = new Mailer($subject, $body, $recipients);
                 if (!$mailer->sendMessageHtml()) {
-                    throw new \Exception("Errore nell'invio della mail.");
+                    Yii::$app->session->setFlash('warning', Yii::t('app', 'User created, but the email could not be sent. Ask the user to use "I forgot my password".'));
                 }
-                
+
                 return $model;
             } catch (\Throwable $e) {
                 $transaction->rollback();

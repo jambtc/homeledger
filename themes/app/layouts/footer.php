@@ -9,6 +9,7 @@ if (file_exists(Yii::getAlias('@webroot/commit.txt'))) {
 ?>
 <footer class="app-footer d-none d-lg-block">
     &copy; <?= date('Y') ?>
-    <a href="<?= Yii::$app->params['footer_link'] ?>"><?= Html::encode(Yii::$app->params['footer_society']) ?></a>
+    <a href="<?= Html::encode(Yii::$app->params['footer_link']) ?>"><?= Html::encode(Yii::$app->params['footer_society']) ?></a>
     <span class="ms-3 text-muted">v<?= Yii::$app->params['version'] ?><?= $hash ? " ({$hash})" : '' ?></span>
+    <?= Html::a(Yii::t('app', 'Privacy policy'), ['/site/policy'], ['class' => 'ms-3']) ?>
 </footer>

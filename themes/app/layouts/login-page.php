@@ -59,8 +59,9 @@ $this->registerJsFile('@web/bundles/site/js/font-awesome/all.js', ['position' =>
 
     <footer class="app-footer mt-auto py-2 text-center">
         &copy; <?= date('Y') ?>
-        <a href="<?= Yii::$app->params['footer_link'] ?>"><?= Html::encode(Yii::$app->params['footer_society']) ?></a>
+        <a href="<?= Html::encode(Yii::$app->params['footer_link']) ?>"><?= Html::encode(Yii::$app->params['footer_society']) ?></a>
         &mdash; v<?= Yii::$app->params['version'] ?>
+        &mdash; <?= Html::a(Yii::t('app', 'Privacy policy'), ['/site/policy']) ?>
     </footer>
 
     <?= $this->render('snackbar') ?>

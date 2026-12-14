@@ -106,6 +106,14 @@ $config = [
                     'categories' => ['custom-log'], // opzionale
                     'logVars' => [],
                 ],
+                [
+                    // Application errors of every category. No request variables: they may hold passwords.
+                    'class' => yii\log\FileTarget::class,
+                    'logFile' => '@runtime/logs/error.log',
+                    'levels' => ['error', 'warning'],
+                    'except' => ['yii\web\HttpException:404', 'custom-log'],
+                    'logVars' => [],
+                ],
             ],
         ],
         

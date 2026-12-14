@@ -678,4 +678,6 @@ return [
     'Review draft' => 'Review draft',
     'Draft details' => 'Draft details',
     'Email body' => 'Email body',
+    'Privacy policy' => '',
+    'User created, but the email could not be sent. Ask the user to use "I forgot my password".' => '',
 ];

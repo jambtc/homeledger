@@ -29,23 +29,19 @@ class Mailer extends Component
      */
     public function sendMessageHtml(): bool
     {
-        if (!isset($_ENV['DOCKERCONTAINER'])) {
-            return true;
-        }
-
         $mailer = Yii::$app->mailer->compose()
             ->setFrom([Html::encode(Yii::$app->params['supportEmail']) => Html::encode(Yii::$app->params['webapp_society'])]) // mittente
             ->setTo($this->recipients) // Destinatari | può essere un array
             ->setSubject(Html::encode($this->subject))
             ->setHtmlBody($this->body);
 
-
-        // Invia l'email
-        if ($mailer->send()) {
-            return true;
-        } 
-        return false;
-        
+        try {
+            return $mailer->send();
+        } catch (\Throwable $e) {
+            // Transport errors (SMTP login, TLS, relay refusal) must not become a 500 for the user.
+            Yii::error('Mail not sent: ' . get_class($e) . ': ' . $e->getMessage(), __METHOD__);
+            return false;
+        }
     }
 
     /**
