@@ -84,17 +84,23 @@ $currentType = (string)($searchModel->type ?? '');
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label class="form-label mb-1"><?= Yii::t('app', 'Category') ?></label>
                     <select id="tx-filter-category" name="TransactionsSearch[category_id]" class="form-select form-select-sm">
                         <option value=""><?= Yii::t('app', 'All') ?></option>
                     </select>
                 </div>
-                <div class="col-6 col-md-3">
+                <div class="col-6 col-md-2">
                     <label class="form-label mb-1"><?= Yii::t('app', 'Subcategory') ?></label>
                     <select id="tx-filter-subcategory" name="TransactionsSearch[subcategory_id]" class="form-select form-select-sm">
                         <option value=""><?= Yii::t('app', 'All') ?></option>
                     </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label mb-1" for="tx-filter-status"><?= Yii::t('app', 'Status') ?></label>
+                    <?= Html::dropDownList('TransactionsSearch[payment_status]', $searchModel->hasErrors('payment_status') ? null : $searchModel->payment_status, $searchModel::getPaymentStatusOptions(), [
+                        'id' => 'tx-filter-status', 'class' => 'form-select form-select-sm', 'prompt' => Yii::t('app', 'All'),
+                    ]) ?>
                 </div>
                 <div class="col-12 col-md-4">
                     <label class="form-label mb-1"><?= Yii::t('app', 'Description') ?></label>

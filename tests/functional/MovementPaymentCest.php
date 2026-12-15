@@ -10,6 +10,7 @@ use app\components\TransactionMergeService;
 use app\models\{BalanceReferences, BudgetCategories, Households, ImportedEmails, ImportedTransactions, Roles, TransactionPayments, Transactions, Users};
 use app\models\forms\PaymentStatusForm;
 use app\models\forms\TransactionMergeForm;
+use app\models\search\TransactionsSearch;
 
 /** SIP-051: one payment status per movement, and an account balance without unpaid bills. */
 final class MovementPaymentCest
@@ -154,6 +155,71 @@ final class MovementPaymentCest
         }
         $I->dontSeeElement('.payment-form');
         $I->see('Da pagare: 50,00', '#account-balance-due');
+    }
+
+    public function statusFilterMatchesTheBadges(FunctionalTester $I): void
+    {
+        $bill = $this->movement('expense', 'email_import', -1);
+        $this->evidence($bill, 'Vodafone invoice');
+        $settled = $this->movement('expense', 'email_import', -2);
+        $this->evidence($settled, 'Vodafone invoice');
+        $this->evidence($settled, 'Payment confirmation', -1);
+        $byHand = $this->movement('expense', 'manual', -2);
+        $this->choose($byHand, 'due');
+        $expected = [
+            'collected' => [$this->movement('income', 'manual', -1), $this->movement('income', 'manual', 5)],
+            'due' => [$bill, $byHand, $this->movement('expense', 'installment', 10)],
+            'paid' => [$settled, $this->movement('expense', 'installment', -3), $this->movement('expense', 'email_import', -3)],
+        ];
+        $foreign = (int)$I->haveRecord(Households::class, ['name' => 'Foreign filter', 'currency' => 'EUR', 'fiscal_year_start_month' => 1]);
+        $this->movement('expense', 'manual', 10, $foreign);
+        $find = fn($status): array => array_map('intval', (new TransactionsSearch())
+            ->search(['TransactionsSearch' => ['payment_status' => $status]], $this->household)->query->select('id')->column());
+        $all = [];
+        foreach ($expected as $status => $ids) {
+            $found = $find($status);
+            sort($found);
+            sort($ids);
+            $I->assertSame($ids, $found, $status);
+            foreach ($ids as $id) $I->assertSame($status, $this->status($id));
+            $all = [...$all, ...$found];
+        }
+        $I->assertCount((int)Transactions::find()->where(['household_id' => $this->household])->count(), $all, 'Every movement is in exactly one status.');
+        $I->assertCount(8, $find(''));
+        foreach (['x', ['due']] as $invalid) {
+            $I->assertSame([], $find($invalid));
+        }
+    }
+
+    public function statusFilterIsKeptInTheList(FunctionalTester $I): void
+    {
+        $this->movement('expense', 'manual', -1);
+        $bill = $this->movement('expense', 'email_import', -1);
+        $this->evidence($bill, 'Vodafone invoice');
+        $I->amOnRoute('/transactions/index', ['TransactionsSearch' => ['payment_status' => 'due']]);
+        $I->seeOptionIsSelected('#tx-filter-status', 'Da pagare');
+        $I->seeNumberOfElements('td [data-payment-status]', 1);
+        $I->seeElement('td [data-payment-status="due"]');
+        $I->submitForm('td .payment-form', ['PaymentStatusForm[paid_on]' => $this->day(-1)]);
+        $I->seeInCurrentUrl('payment_status');
+        $I->dontSeeElement('td [data-payment-status]');
+        $I->amOnRoute('/transactions/index', ['TransactionsSearch' => ['payment_status' => ['due']]]);
+        $I->seeResponseCodeIs(200);
+    }
+
+    public function reportsShowTodaysAccountBalance(FunctionalTester $I): void
+    {
+        $bill = $this->movement('expense', 'email_import', -1);
+        $this->evidence($bill, 'Vodafone invoice');
+        $this->movement('expense', 'manual', -1);
+        foreach ([['/reports/annual', ['year' => 2020]], ['/reports/range', ['fromYear' => 2020, 'toYear' => 2021]]] as [$route, $params]) {
+            $I->amOnRoute($route, $params);
+            $I->seeResponseCodeIs(200);
+            $I->see('Saldo conto', '#account-balance-card');
+            $I->see('950,00', '#account-balance-card');
+            $I->see('Da pagare: 50,00', '#account-balance-due');
+            $I->seeNumberOfElements('.hl-summary-card', 4);
+        }
     }
 
     public function changeFromTheListKeepsFiltersAndRequiresCsrf(FunctionalTester $I): void

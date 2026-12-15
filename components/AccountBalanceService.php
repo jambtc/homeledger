@@ -6,8 +6,6 @@ namespace app\components;
 
 use app\models\BalanceReferences;
 use app\models\Households;
-use app\models\ImportedTransactions;
-use app\models\TransactionPayments;
 use app\models\Transactions;
 use app\models\Users;
 use app\models\forms\BalanceReferenceForm;
@@ -42,14 +40,14 @@ final class AccountBalanceService
             ->where(['household_id' => $household])
             ->andWhere(['<=', 'transaction_date', $today])
             ->andWhere(['or', ['>', 'transaction_date', $day], ['and', ['transaction_date' => $day], ['>=', 'created_at', $reference->observedTimestamp]]])
-            ->andWhere(['not', $this->needsPaymentState($household)])
+            ->andWhere(['not', PaymentEvidence::undecided($household)])
             ->scalar();
         $amount = bcadd((string)$reference->amount, (string)$delta, 2);
 
         $counts = static fn(string $date, int $since): bool => $date <= $today
             && ($date > $day || ($date === $day && $since >= $reference->observedTimestamp));
         $due = '0.00';
-        $movements = Transactions::find()->withPaymentState()->where(['household_id' => $household])->andWhere($this->needsPaymentState($household));
+        $movements = Transactions::find()->withPaymentState()->where(['household_id' => $household])->andWhere(PaymentEvidence::undecided($household));
         foreach ($movements->each() as $movement) {
             $state = PaymentEvidence::state($movement);
             if ($state['status'] === PaymentEvidence::DUE) {
@@ -59,19 +57,6 @@ final class AccountBalanceService
             }
         }
         return ['reference' => $reference, 'amount' => $amount, 'due' => $due];
-    }
-
-    /** Expenses that may be unpaid, or paid on a day other than their own; all the others are summed in SQL. */
-    private function needsPaymentState(int $household): array
-    {
-        $evidence = ImportedTransactions::find()->select('transaction_id')
-            ->where(['household_id' => $household])->andWhere(['not', ['transaction_id' => null]]);
-        $chosen = Transactions::find()->withMerged()->alias('m')
-            ->select(new Expression('COALESCE([[m.merged_into_id]], [[m.id]])'))
-            ->innerJoin(['p' => TransactionPayments::tableName()], '[[p.transaction_id]] = [[m.id]]')
-            ->where(['m.household_id' => $household]);
-        return ['and', ['type' => Transactions::TYPE_EXPENSE],
-            ['or', ['source' => Transactions::SOURCE_EMAIL_IMPORT], ['in', 'id', $evidence], ['in', 'id', $chosen]]];
     }
 
     public function saveReference(int $household, int $user, BalanceReferenceForm $form): BalanceReferences

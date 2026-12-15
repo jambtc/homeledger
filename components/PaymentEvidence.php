@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace app\components;
 
-use app\models\{BalanceReferences, ImportedTransactions, Transactions};
+use app\models\{BalanceReferences, ImportedTransactions, TransactionPayments, Transactions};
+use yii\db\Expression;
 
 final class PaymentEvidence
 {
@@ -53,6 +54,42 @@ final class PaymentEvidence
     public static function movement(Transactions $movement): string
     {
         return self::state($movement)['status'];
+    }
+
+    /**
+     * Expenses dated up to today that may be unpaid, or paid on a day other than their own.
+     * All the others are paid on their own day, so SQL alone is enough for them.
+     */
+    public static function undecided(int $household): array
+    {
+        $evidence = ImportedTransactions::find()->select('transaction_id')
+            ->where(['household_id' => $household])->andWhere(['not', ['transaction_id' => null]]);
+        $chosen = Transactions::find()->withMerged()->alias('m')
+            ->select(new Expression('COALESCE([[m.merged_into_id]], [[m.id]])'))
+            ->innerJoin(['p' => TransactionPayments::tableName()], '[[p.transaction_id]] = [[m.id]]')
+            ->where(['m.household_id' => $household]);
+        return ['and', ['type' => Transactions::TYPE_EXPENSE],
+            ['or', ['source' => Transactions::SOURCE_EMAIL_IMPORT], ['in', 'id', $evidence], ['in', 'id', $chosen]]];
+    }
+
+    /**
+     * Condition selecting the movements of a household with the given status, as shown by their badge.
+     * The status comes from state(), which SQL cannot compute: the expenses still to pay are listed by id.
+     */
+    public static function condition(int $household, string $status): array
+    {
+        if ($status === self::COLLECTED) {
+            return ['type' => Transactions::TYPE_INCOME];
+        }
+        $future = ['and', ['type' => Transactions::TYPE_EXPENSE], ['>', 'transaction_date', BalanceReferences::now()->format('Y-m-d')]];
+        $due = [];
+        $movements = Transactions::find()->withPaymentState()->where(['household_id' => $household])
+            ->andWhere(['or', self::undecided($household), $future]);
+        foreach ($movements->each() as $movement) {
+            if (self::movement($movement) === self::DUE) $due[] = (int)$movement->id;
+        }
+        return $status === self::DUE ? ['id' => $due]
+            : ['and', ['type' => Transactions::TYPE_EXPENSE], ['not in', 'id', $due]];
     }
 
     /**
