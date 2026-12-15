@@ -57,6 +57,7 @@ services:
       - HL_LLM_MODEL=${HL_LLM_MODEL:-gemma3:4b}
       - HL_LLM_TIMEOUT_MS=${HL_LLM_TIMEOUT_MS:-120000}
       - HL_LLM_CONFIDENCE_THRESHOLD=${HL_LLM_CONFIDENCE_THRESHOLD:-0.60}
+      - HL_LLM_ENDPOINT=${HL_LLM_ENDPOINT:-http://ollama:11434/api/chat}
     depends_on:
       db:
         condition: service_healthy
@@ -149,6 +150,7 @@ services:
       - HL_LLM_MODEL=${HL_LLM_MODEL:-gemma3:4b}
       - HL_LLM_TIMEOUT_MS=${HL_LLM_TIMEOUT_MS:-120000}
       - HL_LLM_CONFIDENCE_THRESHOLD=${HL_LLM_CONFIDENCE_THRESHOLD:-0.60}
+      - HL_LLM_ENDPOINT=${HL_LLM_ENDPOINT:-http://ollama:11434/api/chat}
     depends_on:
       db:
         condition: service_healthy
@@ -179,7 +181,9 @@ services:
       - homeledger-net
     restart: unless-stopped
 
+  # Started only with COMPOSE_PROFILES=local-ai; otherwise HL_LLM_ENDPOINT points to an external Ollama.
   ollama:
+    profiles: ["local-ai"]
     image: ollama/ollama:latest
     entrypoint: ["/bin/bash", "/modelfiles/entrypoint.sh"]
     environment:

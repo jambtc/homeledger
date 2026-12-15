@@ -80,10 +80,7 @@ class GenericRegexParser implements EmailParserInterface
         if ($email->body_text) {
             $text = $email->body_text;
         } else {
-            $html = $email->body_html ?? '';
-            // Replace block-level tags with newlines before stripping, to avoid word concatenation
-            $html = preg_replace('/<(?:li|p|br|div|td|tr|h[1-6])[^>]*>/i', "\n", $html) ?? $html;
-            $text = strip_tags($html);
+            $text = EmailHtml::toText((string)$email->body_html);
         }
 
         // Decodifica quoted-printable residua (body salvato prima del fix encoding)
@@ -108,11 +105,15 @@ class GenericRegexParser implements EmailParserInterface
     {
         $income = '/\b(?:accredit(?:o|at[oaie])|bonifico\s+(?:ricevuto|in\s+entrata|a\s+(?:tuo|suo|vostro)\s+favore)|pagamento\s+ricevuto|(?:hai|ha|avete)\s+ricevuto\s+(?:un\s+)?(?:bonifico|pagamento)|rimborso\s+(?:ricevuto|accreditato)|(?:payment|transfer|refund)\s+received|incoming\s+(?:payment|transfer)|credited\s+to\s+your\s+account)\b/iu';
         $expense = '/\b(?:addebit(?:o|at[oaie])|bonifico\s+(?:inviato|disposto|effettuato|in\s+uscita)|(?:hai|ha|avete)\s+inviato\s+(?:un\s+)?(?:bonifico|pagamento)|pagamento\s+(?:effettuato|autorizzato|(?:con\s+(?:la\s+)?)?carta)|(?:payment|transfer)\s+sent|outgoing\s+(?:payment|transfer)|debited\s+from\s+your\s+account)\b/iu';
+        // Wording of the transfers and card payments that leave the owner's account.
+        $outgoing = '/\b(?:(?:bonifico|pagamento)\b[^.]{0,60}\bdal\s+(?:tuo|suo|vostro)\s+conto|(?:hai|ha|avete)\s+(?:richiesto\s+un\s+bonifico|autorizzato\s+un\s+pagamento)|conto\s+corrente\s+di\s+addebito|disposto\s+via|operazione\s+(?:è|e\')\s+stata\s+autorizzata\s*:?\s+carta\s+di\s+(?:debito|credito))\b/iu';
         $text = $subject . "\n" . $body;
+        // A transfer receipt lists both value dates: they say nothing about the direction.
+        $text = preg_replace('/\b(?:data\s+)?valuta\s+(?:di\s+)?(?:addebito|accredito)\b/iu', '', $text) ?? $text;
         // A failed or pending credit is not evidence of money received.
         $text = preg_replace('/\b(?:non|nessun|mancat[oa]|annullat[oa]|not|failed|pending)\b[^.!?\n]{0,60}\b(?:accredit\w*|bonific\w*|ricev\w*|credit\w*|received)\b|\b(?:accredit\w*|bonific\w*|credit\w*)\b[^.!?\n]{0,40}\b(?:annullat[oa]|previsto|non|pending|failed|not)\b/iu', '', $text) ?? $text;
         $isIncome = preg_match($income, $text) === 1;
-        $isExpense = preg_match($expense, $text) === 1;
+        $isExpense = preg_match($expense, $text) === 1 || preg_match($outgoing, $text) === 1;
         if ($isIncome !== $isExpense) {
             return $isIncome ? Transactions::TYPE_INCOME : Transactions::TYPE_EXPENSE;
         }
@@ -244,6 +245,12 @@ class GenericRegexParser implements EmailParserInterface
         // "Beneficiario: Mario Rossi" (BANK email HTML)
         if (preg_match('/Beneficiario:\s*([^\n\r]+)/i', $text, $m)) {
             return [trim($m[1]), true];
+        }
+
+        // "Esercente: SHOP NAME" (card authorization as a list of labels)
+        if (preg_match('/\bEsercente:\s*([^\n\r]+?)\s*(?:\bData:|[\n\r]|$)/iu', $text, $m)) {
+            // The label is explicit: the name is valid even when it starts with a digit.
+            return [preg_replace('/\s+/u', ' ', $m[1]) ?? $m[1], true];
         }
 
         // "pagamento a favore di XXXX" | "payment to XXXX"

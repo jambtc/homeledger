@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\components;
 
+use app\components\parsers\EmailHtml;
 use app\models\ImportedTransactions;
 use Yii;
 
@@ -20,8 +21,6 @@ class LlmClassification
 
 class LlmClassifier
 {
-    private const ENDPOINT = 'http://ollama:11434/api/chat';
-
     private const SYSTEM_PROMPT = <<<'PROMPT'
 You are a personal finance transaction classifier.
 Given email metadata and a list of available categories (with IDs), classify the transaction.
@@ -49,7 +48,7 @@ PROMPT;
         $timeout = (int)(getenv('HL_LLM_TIMEOUT_MS') ?: 30000);
 
         $payload = self::buildPayload($draft, $categories);
-        $response = self::callOllama($model, $payload, $timeout);
+        $response = OllamaClient::chat($model, self::SYSTEM_PROMPT, $payload, $timeout, 'json');
 
         if ($response === null) {
             return null;
@@ -76,7 +75,7 @@ PROMPT;
 
         $bodyPreview = '';
         if ($email) {
-            $raw = $email->body_text ?: strip_tags((string)($email->body_html ?? ''));
+            $raw = $email->body_text ?: EmailHtml::toText((string)($email->body_html ?? ''));
             $raw = preg_replace('/\s+/', ' ', $raw) ?? '';
             $raw = self::maskSensitive($raw);
             $bodyPreview = mb_substr($raw, 0, 400);
@@ -100,47 +99,6 @@ PROMPT;
             'body_preview' => $bodyPreview,
             'categories'   => $catList,
         ], JSON_UNESCAPED_UNICODE);
-    }
-
-    private static function callOllama(string $model, string $userContent, int $timeoutMs): ?string
-    {
-        $body = json_encode([
-            'model'  => $model,
-            'stream' => false,
-            'messages' => [
-                ['role' => 'system', 'content' => self::SYSTEM_PROMPT],
-                ['role' => 'user',   'content' => $userContent],
-            ],
-        ]);
-
-        $ch = curl_init(self::ENDPOINT);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT_MS     => $timeoutMs,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        ]);
-
-        $raw   = curl_exec($ch);
-        $errno = curl_errno($ch);
-        curl_close($ch);
-
-        if ($errno || $raw === false) {
-            Yii::warning('[LlmClassifier] curl error ' . $errno, __METHOD__);
-            return null;
-        }
-
-        $resp = json_decode((string)$raw, true);
-        $content = $resp['message']['content'] ?? null;
-
-        if (!is_string($content)) {
-            Yii::warning('[LlmClassifier] unexpected response shape', __METHOD__);
-            return null;
-        }
-
-        Yii::debug('[LlmClassifier] raw response: ' . $content, __METHOD__);
-        return $content;
     }
 
     private static function parseResponse(string $content, array $categories): ?LlmClassification

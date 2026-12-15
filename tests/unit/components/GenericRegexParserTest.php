@@ -70,6 +70,17 @@ class GenericRegexParserTest extends Unit
             ['Accredito', 'Addebito di 20,00 EUR.', null],
             ['Notifica', 'Accreditati 20,00 EUR. Se non riconosci questa operazione, contattaci.', 'income'],
             ['Notifica', 'Accredito previsto di 20,00 EUR.', null],
+            ['Conferma bonifico', 'Hai richiesto un bonifico dal tuo Conto Corrente. Beneficiario: ROSSI Importo: 20,00€', 'expense'],
+            ['Conferma bonifico istantaneo', 'È stato eseguito un bonifico istantaneo dal tuo Conto Corrente. Importo: 20 euro', 'expense'],
+            ['Ricevuta bonifico ordinario', 'IMPORTO IN EURO 20,00 € DISPOSTO VIA Web DATI ORDINANTE Mario Rossi DATI BENEFICIARIO ROSSI', 'expense'],
+            ['Contabile bonifico', 'CONTO CORRENTE DI ADDEBITO 123 VALUTA DI ADDEBITO 24/11/2026 VALUTA DI ACCREDITO 24/11/2026 IMPORTO IN EURO 20,00', 'expense'],
+            ['Carta', "L'operazione è stata autorizzata: Carta di debito n. ***0000 20,00 euro NEGOZIO", 'expense'],
+            ['Carta', 'Hai autorizzato un pagamento con la tua Carta di Debito. Importo: 20 euro', 'expense'],
+            ['Bollettino', "Oggi e' stato eseguito il pagamento di un bollettino postale dal tuo Conto Corrente. Importo 20,00 euro", 'expense'],
+            ['Notifica', 'Pagamento ricevuto di 20,00 EUR. Puoi disporre bonifici dal tuo conto.', 'income'],
+            ['Carta', "L'operazione non è stata autorizzata: Carta di debito n. ***0000 20,00 euro NEGOZIO", null],
+            ['Notifica', 'Non abbiamo eseguito il bonifico dal tuo conto di 20,00 EUR.', null],
+            ['Conferma: accredito bonifico', "In data 09/10/2026 e' stato accreditato un bonifico di importo 50.00 euro sul tuo Conto Corrente.", 'income'],
         ];
     }
 
@@ -118,6 +129,20 @@ TEXT);
         $this->assertSame('2026-07-11', $result['date']);
         $this->assertSame('SUPERMERCATO ESEMPIO CON CENTRO', $result['merchant']);
         $this->assertStringContainsString('SUPERMERCATO ESEMPIO CON CENTRO', $result['description']);
+    }
+
+    public function testParsesLabelledCardAuthorization(): void
+    {
+        foreach (["\n", ' '] as $separator) {
+            $result = (new GenericRegexParser())->parse($this->buildEmail(implode($separator, [
+                'hai autorizzato un pagamento con la tua Carta di Debito che termina con 0000:',
+                'Importo: 96,2 euro', 'Esercente: 3 TRATTORIE  ESEMPIO', 'Data: 26/07/2026', 'Ora: 22:25:09',
+            ])));
+            $this->assertSame('expense', $result['type']);
+            $this->assertSame(96.2, $result['amount']);
+            $this->assertSame('2026-07-26', $result['date']);
+            $this->assertSame('3 TRATTORIE ESEMPIO', $result['merchant']);
+        }
     }
 
     public function testParsesPostePayAuthorization(): void
