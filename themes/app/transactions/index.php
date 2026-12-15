@@ -132,6 +132,7 @@ $currentType = (string)($searchModel->type ?? '');
                             <th><?= Yii::t('app', 'Type') ?></th>
                             <th><?= Yii::t('app', 'Category') ?></th>
                             <th><?= Yii::t('app', 'Description') ?></th>
+                            <th><?= Yii::t('app', 'Status') ?></th>
                             <th class="text-end"><?= Yii::t('app', 'Amount') ?></th>
                             <?php if ($householdMemberCount > 1): ?><th style="width:44px;"></th><?php endif; ?>
                             <th class="text-end" style="width: 110px;"><?= Yii::t('app', 'Actions') ?></th>
@@ -140,7 +141,7 @@ $currentType = (string)($searchModel->type ?? '');
                     <tbody>
                         <?php if (empty($models)): ?>
                             <tr>
-                                <td colspan="<?= $householdMemberCount > 1 ? 7 : 6 ?>" class="text-center py-3 text-muted"><?= Yii::t('app', 'No data available') ?></td>
+                                <td colspan="<?= $householdMemberCount > 1 ? 8 : 7 ?>" class="text-center py-3 text-muted"><?= Yii::t('app', 'No data available') ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($models as $model): ?>
@@ -161,9 +162,9 @@ $currentType = (string)($searchModel->type ?? '');
                                     </td>
                                     <td><?= Html::encode($category) ?></td>
                                     <td><?= Html::encode((string)$model->description) ?></td>
-                                    <td class="text-end <?= $signed >= 0 ? 'text-success' : 'text-danger' ?>">
+                                    <td class="text-nowrap"><?= $this->render('_paymentToggle', ['movement' => $model]) ?></td>
+                                    <td class="text-end text-nowrap <?= $signed >= 0 ? 'text-success' : 'text-danger' ?>">
                                         <?= Yii::$app->formatter->asCurrency($signed, $household->currency) ?>
-                                        <?= $this->render('_paymentStatus', ['status' => \app\components\PaymentEvidence::movement($model)]) ?>
                                     </td>
                                     <?php if ($householdMemberCount > 1): ?>
                                         <td class="text-center">
@@ -222,14 +223,14 @@ $currentType = (string)($searchModel->type ?? '');
                                     <?php endif; ?>
                                     <span class="<?= $signed >= 0 ? 'text-success' : 'text-danger' ?>">
                                         <?= Yii::$app->formatter->asCurrency($signed, $household->currency) ?>
-                                        <?= $this->render('_paymentStatus', ['status' => \app\components\PaymentEvidence::movement($model)]) ?>
                                     </span>
                                 </div>
                             </div>
-                            <div class="small mb-1">
+                            <div class="small mb-1 d-flex flex-wrap align-items-center gap-2">
                                 <span class="badge <?= $isExpense ? 'bg-danger' : 'bg-success' ?>">
                                     <?= Html::encode(Transactions::getTypeOptions()[$model->type] ?? $model->type) ?>
                                 </span>
+                                <?= $this->render('_paymentToggle', ['movement' => $model]) ?>
                             </div>
                             <div class="small text-muted mb-1"><?= Html::encode($category) ?></div>
                             <div><?= Html::encode((string)$model->description) ?></div>

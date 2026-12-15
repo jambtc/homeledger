@@ -24,9 +24,7 @@ class TransactionsSearch extends Transactions
 
     public function search(array $params, ?int $householdId = null): ActiveDataProvider
     {
-        $query = Transactions::find()->with(['activeMerge', 'emailEvidence.importedEmail' => static function ($query) {
-            $query->select(['id', 'household_id', 'subject']);
-        }]);
+        $query = Transactions::find()->withPaymentState();
 
         if ($householdId !== null) {
             $query->household($householdId);

@@ -27,6 +27,14 @@ class TransactionsQuery extends \yii\db\ActiveQuery
         return parent::prepare($builder);
     }
 
+    /** Everything PaymentEvidence::state() reads, loaded once for the whole list. */
+    public function withPaymentState(): self
+    {
+        return $this->with(['activeMerge', 'payment', 'mergedMovements.payment', 'emailEvidence.importedEmail' => static function ($query) {
+            $query->select(['id', 'household_id', 'subject']);
+        }]);
+    }
+
     public function household(int $householdId)
     {
         return $this->andWhere(['household_id' => $householdId]);

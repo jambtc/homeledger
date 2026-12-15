@@ -146,7 +146,7 @@ class EmailImportController extends Controller
         }
 
         // Delete existing drafts and the email record so poll-all can re-fetch it
-        ImportedTransactions::deleteAll(['imported_email_id' => $emailId]);
+        (new \app\components\MovementPaymentService())->deleteEmailEvidence($hid, $uid, $emailId);
         $email->delete();
 
         $service = new EmailImportService();

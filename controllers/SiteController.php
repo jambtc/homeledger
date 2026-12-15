@@ -166,6 +166,7 @@ class SiteController extends BaseController
             $recentTransactions = Transactions::find()
                 ->alias('t')
                 ->with(['category', 'subcategory'])
+                ->withPaymentState()
                 ->innerJoin(['c' => BudgetCategories::tableName()], 'c.id = t.category_id')
                 ->leftJoin(['sc' => BudgetCategories::tableName()], 'sc.id = t.subcategory_id')
                 ->where(['t.household_id' => $householdId, 'c.is_active' => 1])

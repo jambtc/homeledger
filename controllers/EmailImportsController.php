@@ -219,7 +219,7 @@ class EmailImportsController extends BaseController
             throw new NotFoundHttpException();
         }
 
-        ImportedTransactions::deleteAll(['imported_email_id' => $id]);
+        (new \app\components\MovementPaymentService())->deleteEmailEvidence((int)$household->id, (int)Yii::$app->user->id, $id);
         $email->delete();
 
         Yii::$app->session->setFlash('success', Yii::t('app', 'Email deleted.'));
