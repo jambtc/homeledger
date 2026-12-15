@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\components\AccountBalanceService;
 use app\components\FinanceReportService;
 use app\models\BudgetCategories;
 use app\models\forms\ReportCategoryFilter;
@@ -46,6 +47,7 @@ class ReportsController extends BaseController
             'selectedYear' => $selectedYear,
             'availableYears' => $availableYears,
             'data' => $data,
+            'accountBalance' => (new AccountBalanceService())->summary((int)$household->id),
         ]);
     }
 
@@ -109,6 +111,7 @@ class ReportsController extends BaseController
             'subcategoryByParent' => $subcategoryByParent,
             'availableYears' => $availableYears,
             'data' => $data,
+            'accountBalance' => (new AccountBalanceService())->summary((int)$household->id),
         ]);
     }
 

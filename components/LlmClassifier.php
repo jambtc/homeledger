@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\components;
 
+use app\components\parsers\EmailHtml;
 use app\models\ImportedTransactions;
 use Yii;
 
@@ -20,8 +21,6 @@ class LlmClassification
 
 class LlmClassifier
 {
-    private const ENDPOINT = 'http://ollama:11434/api/chat';
-
     private const SYSTEM_PROMPT = <<<'PROMPT'
 You are a personal finance transaction classifier.
 Given email metadata and a list of available categories (with IDs), classify the transaction.
@@ -49,7 +48,7 @@ PROMPT;
         $timeout = (int)(getenv('HL_LLM_TIMEOUT_MS') ?: 30000);
 
         $payload = self::buildPayload($draft, $categories);
-        $response = self::callOllama($model, $payload, $timeout);
+        $response = OllamaClient::chat($model, self::SYSTEM_PROMPT, $payload, $timeout, 'json');
 
         if ($response === null) {
             return null;
@@ -76,7 +75,7 @@ PROMPT;
 
         $bodyPreview = '';
         if ($email) {
-            $raw = $email->body_text ?: strip_tags((string)($email->body_html ?? ''));
+            $raw = $email->body_text ?: EmailHtml::toText((string)($email->body_html ?? ''));
             $raw = preg_replace('/\s+/', ' ', $raw) ?? '';
             $raw = self::maskSensitive($raw);
             $bodyPreview = mb_substr($raw, 0, 400);
@@ -102,47 +101,6 @@ PROMPT;
         ], JSON_UNESCAPED_UNICODE);
     }
 
-    private static function callOllama(string $model, string $userContent, int $timeoutMs): ?string
-    {
-        $body = json_encode([
-            'model'  => $model,
-            'stream' => false,
-            'messages' => [
-                ['role' => 'system', 'content' => self::SYSTEM_PROMPT],
-                ['role' => 'user',   'content' => $userContent],
-            ],
-        ]);
-
-        $ch = curl_init(self::ENDPOINT);
-        curl_setopt_array($ch, [
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $body,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT_MS     => $timeoutMs,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
-        ]);
-
-        $raw   = curl_exec($ch);
-        $errno = curl_errno($ch);
-        curl_close($ch);
-
-        if ($errno || $raw === false) {
-            Yii::warning('[LlmClassifier] curl error ' . $errno, __METHOD__);
-            return null;
-        }
-
-        $resp = json_decode((string)$raw, true);
-        $content = $resp['message']['content'] ?? null;
-
-        if (!is_string($content)) {
-            Yii::warning('[LlmClassifier] unexpected response shape', __METHOD__);
-            return null;
-        }
-
-        Yii::debug('[LlmClassifier] raw response: ' . $content, __METHOD__);
-        return $content;
-    }
-
     private static function parseResponse(string $content, array $categories): ?LlmClassification
     {
         // Strip markdown code fences if model added them
@@ -166,26 +124,18 @@ PROMPT;
         }
         $type = $data['transaction_type'];
 
-        // Build lookup of valid IDs
-        $validCatIds = [];
-        $validSubIds = [];
+        // Macro area of every usable category; null for the macro areas themselves.
+        $parents = [];
         foreach ($categories as $cat) {
             if (!in_array($cat['type'], [$type, 'both'], true)) {
                 continue;
             }
-            $validCatIds[$cat['id']] = true;
+            $parents[(int)$cat['id']] = null;
             foreach ($cat['subcategories'] ?? [] as $sub) {
-                $validSubIds[$sub['id']] = true;
+                $parents[(int)$sub['id']] = (int)$cat['id'];
             }
         }
-
-        $catId = isset($data['category_id']) && isset($validCatIds[(int)$data['category_id']])
-            ? (int)$data['category_id']
-            : null;
-
-        $subId = isset($data['subcategory_id']) && isset($validSubIds[(int)$data['subcategory_id']])
-            ? (int)$data['subcategory_id']
-            : null;
+        [$catId, $subId] = self::resolveCategory([$data['category_id'] ?? null, $data['subcategory_id'] ?? null], $parents);
 
         return new LlmClassification(
             categoryId:      $catId,
@@ -194,6 +144,34 @@ PROMPT;
             confidence:      $confidence,
             reason:          mb_substr((string)($data['reason'] ?? ''), 0, 80),
         );
+    }
+
+    /**
+     * The model often picks the right category but swaps the two fields: each ID tells by itself
+     * whether it is a macro area, so the pair is rebuilt and always belongs together.
+     *
+     * @param array<int, mixed> $ids
+     * @param array<int, int|null> $parents
+     * @return array{0: int|null, 1: int|null} macro area and subcategory
+     */
+    private static function resolveCategory(array $ids, array $parents): array
+    {
+        $macros = [];
+        $subs = [];
+        foreach ($ids as $id) {
+            if (!is_numeric($id) || !array_key_exists((int)$id, $parents)) {
+                continue;
+            }
+            $parents[(int)$id] === null ? $macros[(int)$id] = true : $subs[(int)$id] = true;
+        }
+        if (count($macros) > 1 || count($subs) > 1) {
+            return [null, null];
+        }
+
+        $sub = array_key_first($subs);
+        $macro = array_key_first($macros) ?? ($sub === null ? null : $parents[$sub]);
+
+        return [$macro, $sub !== null && $parents[$sub] === $macro ? $sub : null];
     }
 
     private static function maskSensitive(string $text): string

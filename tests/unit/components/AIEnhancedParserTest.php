@@ -100,7 +100,37 @@ class AIEnhancedParserTest extends Unit
         return [['income', 0.1], ['invalid', 0.95]];
     }
 
-    private function buildEmail(string $body): ImportedEmails
+    public function testSentenceIsNotAcceptedAsMerchant(): void
+    {
+        $email = $this->buildEmail('Operazione di 50,00 EUR.');
+        $expected = (new FakeAIEnhancedParser('{}'))->parse($email)['merchant'];
+        $result = (new FakeAIEnhancedParser(json_encode([
+            'transaction_type' => 'expense', 'merchant' => 'edicole, bar convenzionati e ricevitorie oppure negli uffici postali',
+            'description' => 'Bolletta', 'confidence' => 0.9,
+        ])))->parse($email);
+        $this->assertSame($expected, $result['merchant']);
+        $this->assertSame('llm', json_decode($result['raw_extract'], true)['transaction_type_source']);
+    }
+
+    public function testCutAnswerIsDiscarded(): void
+    {
+        $email = $this->buildEmail('Operazione di 50,00 EUR.');
+        $result = (new FakeAIEnhancedParser('{"transaction_type": "income", "merchant": "ROS'))->parse($email);
+        $this->assertSame('expense', $result['type']);
+        $this->assertStringNotContainsString('transaction_type', $result['description']);
+        $this->assertArrayNotHasKey('llm_extraction', json_decode($result['raw_extract'], true));
+    }
+
+    public function testModelReceivesTheTextWithoutStylesheet(): void
+    {
+        $email = $this->buildEmail('', '<html><head><title>Bank</title><style type="text/css">' . str_repeat('.cell{width:50%;} ', 100)
+            . '</style></head><body><p>Importo 50,00 EUR</p><p>Beneficiario: AZIENDA ROSSI</p></body></html>');
+        $parser = new FakeAIEnhancedParser('{}');
+        $parser->parse($email);
+        $this->assertSame('Operazione autorizzata Importo 50,00 EUR Beneficiario: AZIENDA ROSSI', $parser->received);
+    }
+
+    private function buildEmail(string $body, ?string $html = null): ImportedEmails
     {
         $email = new ImportedEmails();
         $attributes = new \ReflectionProperty(\yii\db\BaseActiveRecord::class, '_attributes');
@@ -110,7 +140,7 @@ class AIEnhancedParserTest extends Unit
             'from_name' => 'Bank Alerts',
             'subject' => 'Operazione autorizzata',
             'body_text' => $body,
-            'body_html' => null,
+            'body_html' => $html,
             'received_at' => strtotime('2026-07-12 10:00:00') ?: time(),
         ]);
 
@@ -120,6 +150,8 @@ class AIEnhancedParserTest extends Unit
 
 class FakeAIEnhancedParser extends AIEnhancedParser
 {
+    public string $received = '';
+
     public function __construct(private readonly string $response)
     {
         parent::__construct();
@@ -127,6 +159,7 @@ class FakeAIEnhancedParser extends AIEnhancedParser
 
     protected function callOllama(string $model, string $bodyText, int $timeoutMs): ?string
     {
+        $this->received = $bodyText;
         return $this->response;
     }
 }

@@ -85,7 +85,8 @@ for (const width of [320, 390, 768, 1280]) {
                 await checkAssets(page);
                 await checkContrast(page);
                 if (route.startsWith('/reports/')) {
-                    await expect(page.locator('.hl-summary-card')).toHaveCount(3);
+                    await expect(page.locator('.hl-summary-card')).toHaveCount(4);
+                    await expect(page.locator('#account-balance-card')).toBeVisible();
                     await page.screenshot({ path: testInfo.outputPath(route.endsWith('annual') ? 'report-annual.png' : 'report-range.png') });
                 }
                 if (route === '/transactions/index') {

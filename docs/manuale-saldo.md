@@ -2,8 +2,8 @@
 
 ## Ambito
 
-La dashboard mostra il saldo del conto nella barra con entrate, uscite e
-netto dell'anno. Cambiare anno nei report non cambia il saldo conto.
+La dashboard e i report mostrano il saldo del conto accanto a entrate, uscite
+e netto. E' sempre il saldo di oggi: cambiare anno o filtri non lo cambia.
 Un solo conto nella valuta del nucleo familiare; nessuna sincronizzazione
 con la banca.
 
@@ -44,5 +44,7 @@ finche' non le si collega la ricevuta o non la si unisce al movimento del conto.
 Se lo stato non e' giusto, toccare il badge nell'elenco dei movimenti: si puo'
 segnare la spesa come pagata, indicando il giorno, o di nuovo da pagare.
 Eliminare un'email importata non cambia lo stato del movimento.
+Il filtro "Stato" dell'elenco mostra solo i movimenti pagati, da pagare o
+incassati.
 
 Se cambia la valuta del nucleo, il saldo va inserito di nuovo.

@@ -11,6 +11,7 @@ use yii\helpers\Url;
 /* @var $selectedToYear int */
 /* @var $availableYears int[] */
 /* @var $data array */
+/* @var $accountBalance array */
 
 $this->title = Yii::t('app', 'Range Report');
 $this->params['breadcrumbs'][] = $this->title;
@@ -105,7 +106,7 @@ $config = [
 
 
     <div class="row g-3 mb-3">
-        <div class="col-md-4 col-12">
+        <div class="col-xl-3 col-md-6 col-12">
             <div class="card hl-summary-card bg-success">
                 <div class="card-body d-flex justify-content-between align-items-center py-3">
                     <div>
@@ -116,7 +117,7 @@ $config = [
                 </div>
             </div>
         </div>
-        <div class="col-md-4 col-12">
+        <div class="col-xl-3 col-md-6 col-12">
             <div class="card hl-summary-card bg-danger">
                 <div class="card-body d-flex justify-content-between align-items-center py-3">
                     <div>
@@ -127,7 +128,7 @@ $config = [
                 </div>
             </div>
         </div>
-        <div class="col-md-4 col-12">
+        <div class="col-xl-3 col-md-6 col-12">
             <?php $net = (float)($data['netBalance'] ?? 0); ?>
             <div class="card hl-summary-card <?= $net >= 0 ? 'bg-info' : 'bg-warning' ?>">
                 <div class="card-body d-flex justify-content-between align-items-center py-3">
@@ -138,6 +139,9 @@ $config = [
                     <i class="fas fa-wallet fa-2x opacity-50"></i>
                 </div>
             </div>
+        </div>
+        <div class="col-xl-3 col-md-6 col-12">
+            <?= $this->render('../site/_accountBalance', ['accountBalance' => $accountBalance, 'currency' => $household->currency]) ?>
         </div>
     </div>
 

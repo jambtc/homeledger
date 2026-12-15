@@ -2,6 +2,7 @@
 
 namespace app\models\search;
 
+use app\components\PaymentEvidence;
 use app\models\Transactions;
 use Yii;
 use yii\base\Model;
@@ -12,6 +13,7 @@ class TransactionsSearch extends Transactions
     public $date_from;
     public $date_to;
     public $only_mine = false;
+    public $payment_status;
 
     public function rules()
     {
@@ -19,6 +21,17 @@ class TransactionsSearch extends Transactions
             [['household_id', 'category_id', 'subcategory_id'], 'integer'],
             [['type', 'source', 'description', 'date_from', 'date_to'], 'safe'],
             ['only_mine', 'boolean'],
+            ['payment_status', 'in', 'range' => array_keys(self::getPaymentStatusOptions()), 'strict' => true],
+        ];
+    }
+
+    /** @return array<string, string> */
+    public static function getPaymentStatusOptions(): array
+    {
+        return [
+            PaymentEvidence::PAID => Yii::t('app', 'Paid'),
+            PaymentEvidence::DUE => Yii::t('app', 'To pay'),
+            PaymentEvidence::COLLECTED => Yii::t('app', 'Collected'),
         ];
     }
 
@@ -64,6 +77,10 @@ class TransactionsSearch extends Transactions
 
         if ($this->only_mine && !Yii::$app->user->isGuest) {
             $query->andWhere(['created_by' => (int)Yii::$app->user->id]);
+        }
+
+        if ($householdId !== null && (string)$this->payment_status !== '') {
+            $query->andWhere(PaymentEvidence::condition($householdId, (string)$this->payment_status));
         }
 
         return $dataProvider;
