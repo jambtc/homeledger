@@ -124,26 +124,18 @@ PROMPT;
         }
         $type = $data['transaction_type'];
 
-        // Build lookup of valid IDs
-        $validCatIds = [];
-        $validSubIds = [];
+        // Macro area of every usable category; null for the macro areas themselves.
+        $parents = [];
         foreach ($categories as $cat) {
             if (!in_array($cat['type'], [$type, 'both'], true)) {
                 continue;
             }
-            $validCatIds[$cat['id']] = true;
+            $parents[(int)$cat['id']] = null;
             foreach ($cat['subcategories'] ?? [] as $sub) {
-                $validSubIds[$sub['id']] = true;
+                $parents[(int)$sub['id']] = (int)$cat['id'];
             }
         }
-
-        $catId = isset($data['category_id']) && isset($validCatIds[(int)$data['category_id']])
-            ? (int)$data['category_id']
-            : null;
-
-        $subId = isset($data['subcategory_id']) && isset($validSubIds[(int)$data['subcategory_id']])
-            ? (int)$data['subcategory_id']
-            : null;
+        [$catId, $subId] = self::resolveCategory([$data['category_id'] ?? null, $data['subcategory_id'] ?? null], $parents);
 
         return new LlmClassification(
             categoryId:      $catId,
@@ -152,6 +144,34 @@ PROMPT;
             confidence:      $confidence,
             reason:          mb_substr((string)($data['reason'] ?? ''), 0, 80),
         );
+    }
+
+    /**
+     * The model often picks the right category but swaps the two fields: each ID tells by itself
+     * whether it is a macro area, so the pair is rebuilt and always belongs together.
+     *
+     * @param array<int, mixed> $ids
+     * @param array<int, int|null> $parents
+     * @return array{0: int|null, 1: int|null} macro area and subcategory
+     */
+    private static function resolveCategory(array $ids, array $parents): array
+    {
+        $macros = [];
+        $subs = [];
+        foreach ($ids as $id) {
+            if (!is_numeric($id) || !array_key_exists((int)$id, $parents)) {
+                continue;
+            }
+            $parents[(int)$id] === null ? $macros[(int)$id] = true : $subs[(int)$id] = true;
+        }
+        if (count($macros) > 1 || count($subs) > 1) {
+            return [null, null];
+        }
+
+        $sub = array_key_first($subs);
+        $macro = array_key_first($macros) ?? ($sub === null ? null : $parents[$sub]);
+
+        return [$macro, $sub !== null && $parents[$sub] === $macro ? $sub : null];
     }
 
     private static function maskSensitive(string $text): string
