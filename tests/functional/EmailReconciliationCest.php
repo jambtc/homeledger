@@ -70,6 +70,8 @@ final class EmailReconciliationCest
             'transaction_type' => 'expense', 'transaction_date' => '2026-10-05', 'amount' => '46.00',
             'currency' => 'EUR', 'status' => ImportedTransactions::STATUS_CONFIRMED, 'transaction_id' => $this->movementId,
         ]);
+        // Only a movement created from an email can still be due (SIP-051).
+        Transactions::updateAll(['source' => Transactions::SOURCE_EMAIL_IMPORT], ['id' => $this->movementId]);
         $this->enableCsrf();
         $staleDraft = ImportedTransactions::findOne($this->draftId);
         $I->amOnRoute('/transactions/index');

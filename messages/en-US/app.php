@@ -694,4 +694,11 @@ return [
     'Accounts not activated within 48 hours are deleted' => '',
     'Enter the email you registered with. If the account still waits for activation, we will send a new link.' => '',
     'The new member will receive an email to choose a password. How their data is handled: {link}.' => '',
+    'Change payment status' => '',
+    'Invalid payment status.' => '',
+    'Mark as paid' => '',
+    'Mark as to pay' => '',
+    'Payment date' => '',
+    'Payment status updated.' => '',
+    'To pay: {amount}' => '',
 ];

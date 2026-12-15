@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace app\components;
 
-use app\models\{ImportedTransactions, Transactions};
+use app\models\{BalanceReferences, ImportedTransactions, Transactions};
 
 final class PaymentEvidence
 {
@@ -50,19 +50,60 @@ final class PaymentEvidence
         return self::detect((string)$draft->importedEmail?->subject, (string)$draft->description, is_string($number) ? $number : null);
     }
 
-    public static function movement(Transactions $movement): ?string
+    public static function movement(Transactions $movement): string
     {
-        if ($movement->type === Transactions::TYPE_INCOME) return self::COLLECTED;
-        if ($movement->type !== Transactions::TYPE_EXPENSE) return null;
-        $status = null;
+        return self::state($movement)['status'];
+    }
+
+    /**
+     * Status of a movement, shared by badges and account balance (SIP-051). `date` is the day the
+     * money moved, null when still due; `since` orders it against a balance set on the same day.
+     *
+     * @return array{status:string,date:string|null,since:int}
+     */
+    public static function state(Transactions $movement, bool $manual = true): array
+    {
+        $created = (int)$movement->created_at;
+        $paid = static fn(string $date, int $since): array => ['status' => self::PAID, 'date' => $date, 'since' => $since];
+        $due = ['status' => self::DUE, 'date' => null, 'since' => $created];
+        if ($movement->type === Transactions::TYPE_INCOME) {
+            return ['status' => self::COLLECTED] + $paid($movement->transaction_date, $created);
+        }
+
+        // A choice made before a merge describes one document, not the merged movement.
+        $choice = $manual ? $movement->payment : null;
+        if ($choice !== null && ($movement->activeMerge === null || $choice->updated_at >= $movement->activeMerge->created_at)) {
+            return $choice->status === self::DUE ? $due : $paid($choice->paid_on ?? $movement->transaction_date, (int)$choice->updated_at);
+        }
+
+        // Anything not created from an email is the account movement itself, whatever documents it carries.
+        $today = BalanceReferences::now()->format('Y-m-d');
+        foreach ([$movement, ...$movement->mergedMovements] as $member) {
+            if ($member->source !== Transactions::SOURCE_EMAIL_IMPORT && $member->transaction_date <= $today) {
+                return $paid($member->transaction_date, (int)$member->created_at);
+            }
+        }
+
+        $receipt = null;
+        $bill = false;
         foreach ($movement->emailEvidence as $draft) {
             $kind = self::draft($draft);
-            if ($kind === self::PAID && (float)$draft->amount === (float)$movement->amount) return self::PAID;
-            if ($kind === self::DUE) $status = self::DUE;
+            if ($kind === self::PAID && (float)$draft->amount === (float)$movement->amount) $receipt ??= $draft;
+            if ($kind === self::DUE) $bill = true;
         }
-        if (!$movement->emailEvidence && preg_match(self::TRANSFER_RECEIPT, (string)$movement->description)) {
-            return self::detect((string)$movement->description, '', null);
+        if ($receipt !== null) {
+            return $bill && $receipt->transaction_date
+                ? $paid($receipt->transaction_date, (int)($receipt->confirmed_at ?? $created))
+                : $paid($movement->transaction_date, $created);
         }
-        return $status;
+
+        if ($manual) {
+            foreach ([$movement, ...$movement->mergedMovements] as $member) {
+                if ($member->payment?->status === self::PAID) {
+                    return $paid($member->payment->paid_on ?? $member->transaction_date, (int)$member->payment->updated_at);
+                }
+            }
+        }
+        return $bill || $movement->transaction_date > $today ? $due : $paid($movement->transaction_date, $created);
     }
 }

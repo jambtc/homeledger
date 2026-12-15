@@ -147,6 +147,17 @@ class Transactions extends \yii\db\ActiveRecord
             ->andWhere(['undone_at' => null]);
     }
 
+    public function getPayment()
+    {
+        return $this->hasOne(TransactionPayments::class, ['transaction_id' => 'id', 'household_id' => 'household_id']);
+    }
+
+    /** Duplicates currently merged into this movement. */
+    public function getMergedMovements()
+    {
+        return $this->hasMany(self::class, ['merged_into_id' => 'id', 'household_id' => 'household_id'])->withMerged();
+    }
+
     public function getEmailEvidence()
     {
         return $this->hasMany(ImportedTransactions::class, ['transaction_id' => 'id', 'household_id' => 'household_id'])

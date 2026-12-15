@@ -1,6 +1,7 @@
 <?php
 
 use app\assets\SiteDashboardAsset;
+use app\components\PaymentEvidence;
 use app\models\Transactions;
 use yii\helpers\Html;
 use yii\helpers\Json;
@@ -115,6 +116,9 @@ $dashboardConfig = [
                             ? Html::encode($canSetBalance ? Yii::t('app', 'Set balance') : Yii::t('app', 'Not set'))
                             : Yii::$app->formatter->asCurrency($accountBalance['amount'], $currency) ?></div>
                         <div class="small opacity-75"><?= Yii::t('app', 'Account balance') ?></div>
+                        <?php if ((float)$accountBalance['due'] > 0): ?>
+                            <div class="small" id="account-balance-due"><?= Html::encode(Yii::t('app', 'To pay: {amount}', ['amount' => Yii::$app->formatter->asCurrency($accountBalance['due'], $currency)])) ?></div>
+                        <?php endif; ?>
                     </div>
                     <i class="fas fa-university fa-2x opacity-50"></i>
                 </div>
@@ -223,13 +227,14 @@ $dashboardConfig = [
                             <th><?= Yii::t('app', 'Type') ?></th>
                             <th><?= Yii::t('app', 'Category') ?></th>
                             <th><?= Yii::t('app', 'Description') ?></th>
+                            <th><?= Yii::t('app', 'Status') ?></th>
                             <th class="text-end"><?= Yii::t('app', 'Amount') ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php if (empty($recentTransactions)): ?>
                             <tr>
-                                <td colspan="5" class="text-center py-3 text-muted"><?= Yii::t('app', 'No data available') ?></td>
+                                <td colspan="6" class="text-center py-3 text-muted"><?= Yii::t('app', 'No data available') ?></td>
                             </tr>
                         <?php else: ?>
                             <?php foreach ($recentTransactions as $transaction): ?>
@@ -250,7 +255,8 @@ $dashboardConfig = [
                                     </td>
                                     <td><?= Html::encode($categoryLabel) ?></td>
                                     <td><?= Html::encode((string)$transaction->description) ?></td>
-                                    <td class="text-end <?= $signedAmount >= 0 ? 'text-success' : 'text-danger' ?>">
+                                    <td class="text-nowrap"><?= $this->render('../transactions/_paymentStatus', ['status' => PaymentEvidence::movement($transaction)]) ?></td>
+                                    <td class="text-end text-nowrap <?= $signedAmount >= 0 ? 'text-success' : 'text-danger' ?>">
                                         <?= Yii::$app->formatter->asCurrency($signedAmount, $currency) ?>
                                     </td>
                                 </tr>
@@ -284,6 +290,7 @@ $dashboardConfig = [
                                 <span class="badge <?= $isExpense ? 'bg-danger' : 'bg-success' ?>">
                                     <?= Html::encode(Transactions::getTypeOptions()[$transaction->type] ?? $transaction->type) ?>
                                 </span>
+                                <?= $this->render('../transactions/_paymentStatus', ['status' => PaymentEvidence::movement($transaction)]) ?>
                             </div>
                             <div class="small text-muted"><?= Html::encode($categoryLabel) ?></div>
                             <div><?= Html::encode((string)$transaction->description) ?></div>

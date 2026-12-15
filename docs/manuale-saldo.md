@@ -30,5 +30,19 @@ Saldo mostrato = saldo inserito + entrate - spese registrate dopo.
   si considerano gia' compresi nel saldo letto sul conto.
 - I movimenti con data futura (per esempio rate) contano dal loro giorno.
 - I duplicati uniti contano una volta sola.
+- Le spese "Da pagare" non contano: la card le mostra a parte, sotto il saldo.
+  Quando risultano pagate contano dal giorno del pagamento, anche se la
+  bolletta e' precedente all'ultimo aggiornamento del saldo.
+
+## Pagato o da pagare
+
+Ogni movimento ha uno stato. Le entrate risultano "Incassato". Le spese
+inserite a mano, importate o generate da una rata risultano "Pagato" dal loro
+giorno; prima sono "Da pagare". Una bolletta arrivata via email e' "Da pagare"
+finche' non le si collega la ricevuta o non la si unisce al movimento del conto.
+
+Se lo stato non e' giusto, toccare il badge nell'elenco dei movimenti: si puo'
+segnare la spesa come pagata, indicando il giorno, o di nuovo da pagare.
+Eliminare un'email importata non cambia lo stato del movimento.
 
 Se cambia la valuta del nucleo, il saldo va inserito di nuovo.

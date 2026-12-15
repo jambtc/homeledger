@@ -7,8 +7,10 @@ namespace app\controllers;
 use app\models\BudgetCategories;
 use app\models\Transactions;
 use app\models\search\TransactionsSearch;
+use app\models\forms\PaymentStatusForm;
 use app\models\forms\TransactionMergeForm;
 use app\models\TransactionMerges;
+use app\components\MovementPaymentService;
 use app\components\TransactionMergeService;
 use Yii;
 use yii\db\Expression;
@@ -21,6 +23,9 @@ use yii\web\NotFoundHttpException;
 
 class TransactionsController extends BaseController
 {
+    /** Query parameters that define what the movements list shows. */
+    public const LIST_PARAMS = ['TransactionsSearch', 'type', 'year', 'apply_year', 'sort', 'page', 'per-page'];
+
     public function behaviors(): array
     {
         return [
@@ -28,6 +33,7 @@ class TransactionsController extends BaseController
                 'class' => VerbFilter::class,
                 'actions' => [
                     'delete' => ['POST'],
+                    'payment' => ['POST'],
                     'grid-save-cell' => ['POST'],
                     'grid-delete-movement' => ['POST'],
                     'grid-toggle-visibility' => ['POST'],
@@ -508,6 +514,20 @@ class TransactionsController extends BaseController
         Yii::$app->session->setFlash('success', Yii::t('app', 'Movement deleted.'));
 
         return $this->redirect(['index', 'type' => $type]);
+    }
+
+    public function actionPayment()
+    {
+        $household = $this->resolveCurrentHousehold();
+        $form = new PaymentStatusForm();
+        if (!$form->load($this->request->post())) {
+            throw new \yii\web\BadRequestHttpException(Yii::t('app', 'Invalid payment status.'));
+        }
+        (new MovementPaymentService())->change((int)$household->id, (int)Yii::$app->user->id, $form);
+        Yii::$app->session->setFlash('success', Yii::t('app', 'Payment status updated.'));
+
+        // Back to the same list: only its own filters, on a fixed local route.
+        return $this->redirect(['index'] + array_intersect_key($this->request->queryParams, array_flip(self::LIST_PARAMS)));
     }
 
     private function findModel(int $id, int $householdId): Transactions
