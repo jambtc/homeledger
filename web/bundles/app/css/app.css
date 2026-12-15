@@ -476,7 +476,7 @@ label { color: var(--hl-navy); }
     background-color: #4b5563 !important;
     color: #fff !important;
 }
-.hl-summary-card.bg-blue {
+.badge.bg-blue, .hl-summary-card.bg-blue {
     background-color: #1d4ed8 !important;
     color: #fff !important;
 }
