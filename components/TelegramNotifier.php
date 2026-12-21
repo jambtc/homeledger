@@ -31,7 +31,7 @@ class TelegramNotifier
               . '<a href="' . $baseUrl . '/email-imports">Apri HomeLedger</a>';
 
         TelegramBot::sendMessage(
-            (string)$user->telegram_bot_token,
+            $user->getTelegramToken(),
             (int)$user->telegram_chat_id,
             $text
         );

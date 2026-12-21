@@ -91,7 +91,7 @@ class TelegramBot
 
     public static function isConfigured(Users $user): bool
     {
-        return !empty($user->telegram_bot_token) && !empty($user->telegram_chat_id);
+        return $user->isTelegramConfigured();
     }
 
     private static function request(string $botToken, string $method, array $payload = []): array

@@ -1,10 +1,14 @@
 <?php
 
+use app\assets\TelegramSettingsAsset;
+use app\components\Crypt;
 use yii\helpers\Html;
 use yii\helpers\Url;
 
 /* @var $this yii\web\View */
 /* @var $model app\models\Users */
+
+TelegramSettingsAsset::register($this);
 
 $this->title = Yii::t('app', 'Telegram Notifications');
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Profile'), 'url' => ['/users/me']];
@@ -13,11 +17,37 @@ $this->params['breadcrumbs'][] = $this->title;
 $testUrl  = Url::to(['test']);
 $csrfParam = Yii::$app->request->csrfParam;
 $csrfToken = Yii::$app->request->csrfToken;
+// Texts for telegram-settings.js; {username} and {chatId} are filled in by the script
+$messages = [
+    'request-failed' => Yii::t('app', 'Request failed.'),
+    'token-required' => Yii::t('app', 'Enter the bot token.'),
+    'verifying' => Yii::t('app', 'Checking the bot...'),
+    'verified' => Yii::t('app', 'Bot verified: @{username}'),
+    'bot-invalid' => Yii::t('app', 'Bot is not valid.'),
+    'verify-first' => Yii::t('app', 'Verify the bot first.'),
+    'linking' => Yii::t('app', 'Generating the Telegram link...'),
+    'link-failed' => Yii::t('app', 'Link not generated.'),
+    'link-ready' => Yii::t('app', 'Open the Telegram link, press Start, then come back here and confirm.'),
+    'link-first' => Yii::t('app', 'Generate the link first.'),
+    'confirming' => Yii::t('app', 'Looking for /start on Telegram...'),
+    'connected' => Yii::t('app', 'Telegram connected. Chat ID: {chatId}'),
+    'chat-not-found' => Yii::t('app', 'Chat ID not found. Open the link and press Start in the bot.'),
+    'connect-first' => Yii::t('app', 'Connect Telegram before testing.'),
+    'sent' => Yii::t('app', 'Message sent successfully!'),
+    'send-failed' => Yii::t('app', 'Send failed — check token and Chat ID.'),
+];
 ?>
 
 
-<div class="row justify-content-center">
+<div class="row justify-content-center" id="tg-settings" data-messages="<?= Html::encode(json_encode($messages, JSON_UNESCAPED_UNICODE)) ?>">
     <div class="col-12 col-lg-7">
+
+        <?php if (!Crypt::isAvailable()): ?>
+        <div class="alert alert-warning"><?= Html::encode(Crypt::unavailableMessage()) ?></div>
+        <?php endif; ?>
+        <?php if ($model->hasUnreadableTelegramToken()): ?>
+        <div class="alert alert-warning"><?= Html::encode(Yii::t('app', 'The saved bot token can no longer be read. Enter it again.')) ?></div>
+        <?php endif; ?>
 
         <?php if ($model->isTelegramConfigured()): ?>
 
@@ -32,13 +62,8 @@ $csrfToken = Yii::$app->request->csrfToken;
             <div class="card-body">
                 <div class="mb-3">
                     <label class="form-label text-muted small"><?= Yii::t('app', 'Bot Token') ?></label>
-                    <div class="input-group">
-                        <input type="password" id="tg-token-display" class="form-control form-control-sm"
-                               value="<?= Html::encode($model->telegram_bot_token) ?>" readonly>
-                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-reveal-token">
-                            <i class="fas fa-eye"></i>
-                        </button>
-                    </div>
+                    <input type="text" class="form-control form-control-sm" readonly
+                           value="<?= Html::encode(Yii::t('app', 'Saved, ending in {last4}', ['last4' => '••••' . $model->getTelegramTokenHint()])) ?>">
                 </div>
                 <div class="mb-3">
                     <label class="form-label text-muted small"><?= Yii::t('app', 'Chat ID') ?></label>
@@ -113,53 +138,3 @@ $csrfToken = Yii::$app->request->csrfToken;
     </div>
 </div>
 
-<?php
-$this->registerJs(<<<JS
-(function () {
-    var btnTest   = document.getElementById('btn-tg-test');
-    var btnEdit   = document.getElementById('btn-tg-edit');
-    var editCard  = document.getElementById('tg-edit-card');
-    var resultDiv = document.getElementById('tg-test-result');
-    var btnReveal = document.getElementById('btn-reveal-token');
-    var tokenInput = document.getElementById('tg-token-display');
-
-    if (btnReveal && tokenInput) {
-        btnReveal.addEventListener('click', function () {
-            var isHidden = tokenInput.type === 'password';
-            tokenInput.type = isHidden ? 'text' : 'password';
-            btnReveal.innerHTML = isHidden ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
-        });
-    }
-
-    if (btnEdit && editCard) {
-        btnEdit.addEventListener('click', function () {
-            editCard.style.display = editCard.style.display === 'none' ? '' : 'none';
-        });
-    }
-
-    if (btnTest) {
-        btnTest.addEventListener('click', function () {
-            resultDiv.style.display = 'none';
-            btnTest.disabled = true;
-
-            var body = new URLSearchParams();
-            body.append(btnTest.dataset.csrfParam, btnTest.dataset.csrfToken);
-
-            fetch(btnTest.dataset.url, { method: 'POST', body: body })
-                .then(function (r) { return r.json(); })
-                .then(function (data) {
-                    resultDiv.className = 'mt-3 alert ' + (data.ok ? 'alert-success' : 'alert-danger');
-                    resultDiv.textContent = data.message;
-                    resultDiv.style.display = '';
-                })
-                .catch(function () {
-                    resultDiv.className = 'mt-3 alert alert-danger';
-                    resultDiv.textContent = 'Request failed.';
-                    resultDiv.style.display = '';
-                })
-                .finally(function () { btnTest.disabled = false; });
-        });
-    }
-}());
-JS);
-?>

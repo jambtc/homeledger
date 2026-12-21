@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\models;
 
+use app\components\Crypt;
 use Yii;
 use yii\behaviors\TimestampBehavior;
 use yii\db\ActiveRecord;
@@ -14,7 +15,7 @@ use yii\db\ActiveRecord;
  * @property string $imap_host
  * @property int    $imap_port
  * @property string $imap_user
- * @property string $imap_password
+ * @property string $imap_password stored encrypted (SIP-052): read it with getPassword()
  * @property string $imap_encryption
  * @property string $imap_mailbox
  * @property int    $is_enabled
@@ -40,7 +41,9 @@ class UserImapSettings extends ActiveRecord
         return [
             [['imap_host', 'imap_user', 'imap_password'], 'required'],
             [['imap_host', 'imap_user'], 'string', 'max' => 255],
-            [['imap_password'], 'string', 'max' => 512],
+            // Only a newly entered password: the stored one is encrypted and longer
+            [['imap_password'], 'string', 'max' => 512, 'when' => fn(self $model): bool => $model->isAttributeChanged('imap_password')],
+            [['imap_password'], 'validateEncryptionKey'],
             [['imap_mailbox'], 'string', 'max' => 100],
             [['imap_port'], 'integer', 'min' => 1, 'max' => 65535],
             [['imap_encryption'], 'in', 'range' => ['ssl', 'tls', 'none']],
@@ -90,6 +93,42 @@ class UserImapSettings extends ActiveRecord
 
     public function isConfigured(): bool
     {
-        return !empty($this->imap_user) && !empty($this->imap_password);
+        return !empty($this->imap_user) && $this->getPassword() !== '';
+    }
+
+    /** Plain IMAP password, '' when missing or no longer readable. Never render it. */
+    public function getPassword(): string
+    {
+        return Crypt::decrypt($this->imap_password, 'IMAP password of user ' . (int)$this->user_id) ?? '';
+    }
+
+    /** A password is stored but cannot be decrypted (key missing or changed): it must be entered again. */
+    public function hasUnreadablePassword(): bool
+    {
+        return (string)$this->imap_password !== '' && Crypt::decrypt($this->imap_password, 'IMAP password of user ' . (int)$this->user_id) === null;
+    }
+
+    public function validateEncryptionKey(string $attribute): void
+    {
+        if ($this->isAttributeChanged($attribute) && (string)$this->$attribute !== '' && !Crypt::isAvailable()) {
+            $this->addError($attribute, Crypt::unavailableMessage());
+        }
+    }
+
+    public function beforeSave($insert): bool
+    {
+        if (!parent::beforeSave($insert)) {
+            return false;
+        }
+        if (!$this->isAttributeChanged('imap_password') || (string)$this->imap_password === '') {
+            return true;
+        }
+        // Fail secure: without the key nothing is written, not even with save(false)
+        if (!Crypt::isAvailable()) {
+            return false;
+        }
+        $this->imap_password = Crypt::encrypt((string)$this->imap_password);
+
+        return true;
     }
 }
