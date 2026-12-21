@@ -218,6 +218,37 @@ Regola sicurezza:
 
 ---
 
+## Credenziali cifrate (SIP-052)
+
+La password IMAP (`user_imap_settings.imap_password`) e il token del bot (`users.telegram_bot_token`)
+sono salvati cifrati, con il prefisso `enc:v1:`. Vengono decifrati solo quando servono: lettura della
+casella, prova di connessione, verifica del bot, notifiche.
+
+- Chiave: `APP_SECRET_HASH_KEY` nel `.env`, una per installazione (`openssl rand -hex 32`), diversa da
+  `COOKIE_VALIDATION_KEY`. Il cron la riceve insieme alle altre variabili.
+- Conservarne una copia fuori dal server, separata dai backup del database: senza la chiave le
+  credenziali salvate non sono più leggibili e ogni utente deve reinserirle.
+- Senza chiave, o con il valore d'esempio, le pagine IMAP e Telegram avvisano e rifiutano nuove
+  credenziali; il resto dell'applicazione funziona.
+- Le pagine non mostrano mai password e token: un campo vuoto mantiene il valore salvato; del token si
+  vedono solo le ultime 4 cifre.
+- Se la chiave cambia, le credenziali risultano da reinserire: nessun errore, solo un avviso nella
+  pagina e una riga nel log (senza il valore).
+
+Valori salvati prima della cifratura: restano leggibili finché non si lancia
+
+```bash
+docker compose exec php php yii credentials/encrypt
+```
+
+Il comando cifra quelli in chiaro e stampa solo i conteggi, compresi i valori rimasti in chiaro, che
+devono essere 0. Si può rilanciare senza danni. Senza chiave termina con errore e non cambia niente.
+
+Dopo la conversione conviene rigenerare la password per le app della casella e il token del bot:
+quelli vecchi restano in chiaro nei backup già fatti.
+
+---
+
 ## LLM
 
 LLM opzionale. Deve migliorare classificazione, non sostituire regole deterministiche.

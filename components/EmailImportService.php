@@ -51,7 +51,7 @@ class EmailImportService extends Component
         $host    = $settings->imap_host;
         $port    = (int)$settings->imap_port;
         $user    = $settings->imap_user;
-        $pass    = $settings->imap_password;
+        $pass    = $settings->getPassword();
         $enc     = $settings->imap_encryption;
         $mailbox = $settings->imap_mailbox;
 

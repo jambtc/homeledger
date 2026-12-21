@@ -2,6 +2,7 @@
 
 namespace app\models;
 
+use app\components\Crypt;
 use app\components\UserIdentity;
 use Yii;
 use yii\helpers\Html;
@@ -24,7 +25,7 @@ use yii\helpers\ArrayHelper;
  * @property int $is_active
  * @property int $created_at
  * @property int $created_by
- * @property string|null $telegram_bot_token
+ * @property string|null $telegram_bot_token stored encrypted (SIP-052): read it with getTelegramToken()
  * @property int|null $telegram_chat_id
  * @property int $telegram_enabled
  * @property int|null $deletion_requested_at
@@ -89,7 +90,34 @@ class Users extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
 
     public function isTelegramConfigured(): bool
     {
-        return !empty($this->telegram_bot_token) && !empty($this->telegram_chat_id);
+        return $this->getTelegramToken() !== '' && !empty($this->telegram_chat_id);
+    }
+
+    /** Plain bot token, '' when missing or no longer readable. Never render it. */
+    public function getTelegramToken(): string
+    {
+        return Crypt::decrypt($this->telegram_bot_token, 'Telegram bot token of user ' . (int)$this->id) ?? '';
+    }
+
+    /** Last 4 characters of the bot token, the only part shown in the pages. */
+    public function getTelegramTokenHint(): string
+    {
+        $token = $this->getTelegramToken();
+        return $token === '' ? '' : mb_substr($token, -4);
+    }
+
+    /** A token is stored but cannot be decrypted (key missing or changed): it must be entered again. */
+    public function hasUnreadableTelegramToken(): bool
+    {
+        return (string)$this->telegram_bot_token !== ''
+            && Crypt::decrypt($this->telegram_bot_token, 'Telegram bot token of user ' . (int)$this->id) === null;
+    }
+
+    public function validateEncryptionKey(string $attribute): void
+    {
+        if ($this->isAttributeChanged($attribute) && (string)$this->$attribute !== '' && !Crypt::isAvailable()) {
+            $this->addError($attribute, Crypt::unavailableMessage());
+        }
     }
 
     public function clearTelegram(): void
@@ -120,7 +148,9 @@ class Users extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
             [['username', 'password', 'email', 'first_name','last_name', 'role_id'], 'required'],
             [['is_active',  'role_id', 'created_by', 'household_id', 'telegram_chat_id', 'telegram_enabled'], 'integer'],
             [['username', 'password', 'first_name', 'last_name', 'email'], 'string', 'max' => 255],
-            [['telegram_bot_token'], 'string', 'max' => 120],
+            // Only a newly entered token: the stored one is encrypted and longer (SIP-052)
+            [['telegram_bot_token'], 'string', 'max' => 120, 'when' => fn(self $model): bool => $model->isAttributeChanged('telegram_bot_token')],
+            [['telegram_bot_token'], 'validateEncryptionKey'],
             [['authKey', 'activationCode'], 'string', ],
 
             [['role_id'], 'exist', 'skipOnError' => true, 'targetClass' => Roles::class, 'targetAttribute' => ['role_id' => 'id']],
@@ -429,6 +459,14 @@ class Users extends \yii\db\ActiveRecord implements \yii\web\IdentityInterface
             if ($date) {
                 $this->birth_date = $date->format('Y-m-d');
             }
+        }
+
+        if ($this->isAttributeChanged('telegram_bot_token') && (string)$this->telegram_bot_token !== '') {
+            // Fail secure: without the key nothing is written, not even with save(false)
+            if (!Crypt::isAvailable()) {
+                return false;
+            }
+            $this->telegram_bot_token = Crypt::encrypt((string)$this->telegram_bot_token);
         }
 
         return parent::beforeSave($insert);

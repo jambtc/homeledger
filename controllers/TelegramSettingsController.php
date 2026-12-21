@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\components\Crypt;
 use app\components\TelegramBot;
 use app\models\Users;
 use Yii;
@@ -50,18 +51,28 @@ class TelegramSettingsController extends BaseController
     public function actionSave(): Response
     {
         $model  = $this->currentUser();
-        $token  = trim((string)Yii::$app->request->post('telegram_bot_token', ''));
+        $token  = $this->postedToken();
         $chatId = trim((string)Yii::$app->request->post('telegram_chat_id', ''));
 
-        if ($token === '' || $chatId === '') {
+        // Blank token = keep the saved one (it is never sent back to the page)
+        if (($token === '' && $model->getTelegramToken() === '') || $chatId === '') {
             Yii::$app->session->setFlash('error', Yii::t('app', 'Bot token and Chat ID are required.'));
             return $this->redirect(['index']);
         }
+        if ($token !== '' && !Crypt::isAvailable()) {
+            Yii::$app->session->setFlash('error', Crypt::unavailableMessage());
+            return $this->redirect(['index']);
+        }
 
-        $model->telegram_bot_token = $token;
+        if ($token !== '') {
+            $model->telegram_bot_token = $token;
+        }
         $model->telegram_chat_id   = $chatId;
         $model->telegram_enabled   = 1;
-        $model->save(false);
+        if (!$model->validate(['telegram_bot_token', 'telegram_chat_id']) || !$model->save(false)) {
+            Yii::$app->session->setFlash('error', Yii::t('app', 'Could not save Telegram settings.'));
+            return $this->redirect(['index']);
+        }
 
         Yii::$app->session->setFlash('success', Yii::t('app', 'Telegram configured.'));
         return $this->redirect(['index']);
@@ -71,15 +82,19 @@ class TelegramSettingsController extends BaseController
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
         $model = $this->currentUser();
-        $token = trim((string)Yii::$app->request->post('telegram_bot_token', Yii::$app->request->post('token', '')));
+        $posted = $this->postedToken();
+        $token = $posted !== '' ? $posted : $model->getTelegramToken();
 
         if ($token === '') {
             return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Bot token is required.')]);
         }
+        if ($posted !== '' && !Crypt::isAvailable()) {
+            return $this->asJson(['ok' => false, 'error' => Crypt::unavailableMessage()]);
+        }
 
         $result = TelegramBot::verifyBot($token);
-        if (($result['ok'] ?? false) === true) {
-            $model->telegram_bot_token = $token;
+        if (($result['ok'] ?? false) === true && $posted !== '') {
+            $model->telegram_bot_token = $posted;
             $model->save(false);
         }
 
@@ -90,11 +105,14 @@ class TelegramSettingsController extends BaseController
     {
         Yii::$app->response->format = Response::FORMAT_JSON;
         $model = $this->currentUser();
-        $postedToken = trim((string)Yii::$app->request->post('telegram_bot_token', Yii::$app->request->post('token', '')));
-        $token = $postedToken !== '' ? $postedToken : trim((string)$model->telegram_bot_token);
+        $postedToken = $this->postedToken();
+        $token = $postedToken !== '' ? $postedToken : $model->getTelegramToken();
 
         if ($token === '') {
             return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Verify bot first.')]);
+        }
+        if ($postedToken !== '' && !Crypt::isAvailable()) {
+            return $this->asJson(['ok' => false, 'error' => Crypt::unavailableMessage()]);
         }
 
         $verify = TelegramBot::verifyBot($token);
@@ -102,8 +120,10 @@ class TelegramSettingsController extends BaseController
             return $this->asJson(['ok' => false, 'error' => Yii::t('app', 'Bot is not valid.')]);
         }
 
-        $model->telegram_bot_token = $token;
-        $model->save(false);
+        if ($postedToken !== '') {
+            $model->telegram_bot_token = $postedToken;
+            $model->save(false);
+        }
 
         $data = TelegramBot::buildDeepLink((string)$verify['username'], (int)$model->id);
         return $this->asJson(['ok' => true] + $data);
@@ -114,7 +134,7 @@ class TelegramSettingsController extends BaseController
         Yii::$app->response->format = Response::FORMAT_JSON;
         $model = $this->currentUser();
         $tokenHash = trim((string)Yii::$app->request->post('token_hash', ''));
-        $token = trim((string)$model->telegram_bot_token);
+        $token = $model->getTelegramToken();
 
         if ($token === '' || $tokenHash === '') {
             return $this->asJson(['found' => false, 'error' => Yii::t('app', 'Missing Telegram link data.')]);
@@ -135,7 +155,7 @@ class TelegramSettingsController extends BaseController
         Yii::$app->response->format = Response::FORMAT_JSON;
         $model = $this->currentUser();
 
-        $token  = trim((string)Yii::$app->request->post('telegram_bot_token', '')) ?: (string)$model->telegram_bot_token;
+        $token  = $this->postedToken() ?: $model->getTelegramToken();
         $chatId = trim((string)(Yii::$app->request->post('telegram_chat_id', '') ?: $model->telegram_chat_id));
 
         if ($token === '' || $chatId === '') {
@@ -166,6 +186,11 @@ class TelegramSettingsController extends BaseController
             $model->save(false);
         }
         return $this->redirect(['index']);
+    }
+
+    private function postedToken(): string
+    {
+        return trim((string)Yii::$app->request->post('telegram_bot_token', Yii::$app->request->post('token', '')));
     }
 
     private function currentUser(): Users

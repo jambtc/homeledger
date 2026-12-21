@@ -1,5 +1,7 @@
 <?php
 
+use app\assets\ImapSettingsAsset;
+use app\components\Crypt;
 use app\models\UserImapSettings;
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
@@ -8,11 +10,15 @@ use yii\helpers\Url;
 /* @var $this yii\web\View */
 /* @var $model app\models\UserImapSettings */
 
+ImapSettingsAsset::register($this);
+
 $this->title = Yii::t('app', 'Email Import — IMAP Settings');
 $this->params['breadcrumbs'][] = ['label' => Yii::t('app', 'Profile'), 'url' => ['/users/me']];
 $this->params['breadcrumbs'][] = $this->title;
 
 $isNew = $model->isNewRecord;
+// The saved password never goes back to the page: an empty field keeps it (SIP-052)
+$keepsPassword = !$isNew && $model->getPassword() !== '';
 $testUrl = Url::to(['test']);
 ?>
 
@@ -26,6 +32,13 @@ $testUrl = Url::to(['test']);
                 <h5 class="mb-0"><?= Html::encode($this->title) ?></h5>
             </div>
             <div class="card-body">
+
+                <?php if (!Crypt::isAvailable()): ?>
+                <div class="alert alert-warning"><?= Html::encode(Crypt::unavailableMessage()) ?></div>
+                <?php endif; ?>
+                <?php if ($model->hasUnreadablePassword()): ?>
+                <div class="alert alert-warning"><?= Html::encode(Yii::t('app', 'The saved password can no longer be read. Enter it again.')) ?></div>
+                <?php endif; ?>
 
                 <p class="text-muted small mb-4">
                     <?= Yii::t('app', 'Configure an IMAP mailbox to automatically import expense emails. Use a dedicated Gmail/inbox with an App Password.') ?>
@@ -59,10 +72,11 @@ $testUrl = Url::to(['test']);
                     <div class="col-md-6">
                         <?= $form->field($model, 'imap_password')->passwordInput([
                             'autocomplete' => 'new-password',
-                            'placeholder'  => $isNew ? '' : Yii::t('app', '(leave blank to keep current)'),
-                        ])->hint($isNew
-                            ? Yii::t('app', 'For Gmail use an App Password, not your account password.')
-                            : Yii::t('app', 'Leave blank to keep the current password.')
+                            'placeholder'  => $keepsPassword ? Yii::t('app', '(leave blank to keep current)') : '',
+                            'value'        => '',
+                        ])->hint($keepsPassword
+                            ? Yii::t('app', 'Leave blank to keep the current password.')
+                            : Yii::t('app', 'For Gmail use an App Password, not your account password.')
                         ) ?>
                     </div>
                     <div class="col-md-6">
@@ -85,7 +99,9 @@ $testUrl = Url::to(['test']);
                         '<i class="fas fa-save me-1"></i>' . Yii::t('app', 'Save'),
                         ['class' => 'btn btn-primary']
                     ) ?>
-                    <button type="button" id="btn-imap-test" class="btn btn-outline-secondary">
+                    <button type="button" id="btn-imap-test" class="btn btn-outline-secondary"
+                            data-url="<?= Html::encode($testUrl) ?>"
+                            data-request-failed="<?= Html::encode(Yii::t('app', 'Request failed.')) ?>">
                         <i class="fas fa-plug me-1"></i><?= Yii::t('app', 'Test connection') ?>
                     </button>
                 </div>
@@ -107,39 +123,3 @@ $testUrl = Url::to(['test']);
 
     </div>
 </div>
-
-<?php
-$csrfParam = Yii::$app->request->csrfParam;
-$csrfToken = Yii::$app->request->csrfToken;
-$this->registerJs(<<<JS
-document.getElementById('btn-imap-test').addEventListener('click', function () {
-    var btn    = this;
-    var result = document.getElementById('imap-test-result');
-    var form   = document.getElementById('imap-settings-form');
-    var data   = new FormData(form);
-    data.append('$csrfParam', '$csrfToken');
-
-    btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>' + btn.textContent.trim();
-    result.style.display = 'none';
-
-    fetch('$testUrl', { method: 'POST', body: data })
-        .then(function(r) { return r.json(); })
-        .then(function(json) {
-            result.className = 'mt-3 alert ' + (json.ok ? 'alert-success' : 'alert-danger');
-            result.textContent = json.message;
-            result.style.display = '';
-        })
-        .catch(function() {
-            result.className = 'mt-3 alert alert-danger';
-            result.textContent = 'Request failed.';
-            result.style.display = '';
-        })
-        .finally(function() {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-plug me-1"></i>' + btn.getAttribute('data-label');
-        });
-});
-document.getElementById('btn-imap-test').setAttribute('data-label', document.getElementById('btn-imap-test').textContent.trim());
-JS);
-?>

@@ -45,8 +45,9 @@ register_job() {
     echo "SHELL=/bin/bash"
     echo "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
     echo "CRON_TZ=${CRON_TZ}"
-    # Il cron daemon non eredita le env del container — le esportiamo esplicitamente
-    printenv | grep -E '^(DB_|YII_|APP_ENV|COOKIE_VALIDATION_KEY|MAIL_)'
+    # Il cron daemon non eredita le env del container — le esportiamo esplicitamente.
+    # Solo variabili con un valore: una riga "NOME=" vuota fa rifiutare l'intero crontab.
+    printenv | grep -E '^((DB|YII|MAIL)_[A-Za-z0-9_]+|APP_ENV|APP_SECRET_HASH_KEY|COOKIE_VALIDATION_KEY)=.'
 } > "$TMP_CRON"
 
 register_job \

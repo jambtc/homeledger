@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace app\controllers;
 
+use app\components\Crypt;
 use app\models\UserImapSettings;
 use Yii;
 use yii\filters\AccessControl;
@@ -58,6 +59,8 @@ class ImapSettingsController extends BaseController
 
         if ($model->load(['UserImapSettings' => $post]) && $model->save()) {
             Yii::$app->session->setFlash('success', Yii::t('app', 'IMAP settings saved.'));
+        } elseif (in_array(Crypt::unavailableMessage(), $model->getErrors('imap_password'), true)) {
+            Yii::$app->session->setFlash('error', Crypt::unavailableMessage());
         } else {
             Yii::$app->session->setFlash('error', Yii::t('app', 'Could not save IMAP settings.'));
         }
@@ -78,7 +81,7 @@ class ImapSettingsController extends BaseController
             $host    = $post['imap_host'];
             $port    = (int)($post['imap_port'] ?? 993);
             $user    = $post['imap_user'] ?? '';
-            $pass    = ($post['imap_password'] ?? '') ?: $saved->imap_password;
+            $pass    = ($post['imap_password'] ?? '') ?: $saved->getPassword();
             $enc     = $post['imap_encryption'] ?? 'ssl';
             $mailbox = $post['imap_mailbox'] ?? 'INBOX';
         } else {
@@ -88,7 +91,7 @@ class ImapSettingsController extends BaseController
             $host    = $saved->imap_host;
             $port    = (int)$saved->imap_port;
             $user    = $saved->imap_user;
-            $pass    = $saved->imap_password;
+            $pass    = $saved->getPassword();
             $enc     = $saved->imap_encryption;
             $mailbox = $saved->imap_mailbox;
         }
